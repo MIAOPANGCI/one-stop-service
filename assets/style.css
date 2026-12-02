@@ -1111,6 +1111,7 @@ body::-webkit-scrollbar {
 .sc-list {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;   /* 别让占位卡把其它条目拉高 */
   gap: 12px;
 }
 
@@ -3810,16 +3811,21 @@ body.has-tabs .nav { top: var(--tab-h); }
   vertical-align: 1px;
 }
 
-/* 快捷方式标题右边的小按钮 */
+
+
+/* 快捷方式：游客的添加入口 */
 .sc-add {
   margin-left: auto;
-  padding: 3px 10px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink-3);
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 24px;
   cursor: pointer;
   transition: color .16s var(--ease), border-color .16s var(--ease), background .16s var(--ease);
 }
@@ -3828,4 +3834,42 @@ body.has-tabs .nav { top: var(--tab-h); }
   color: var(--brand);
   border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
   background: color-mix(in srgb, var(--brand) 10%, transparent);
+}
+
+/* 添加入口：做成和左边条目一样的胶囊，不抢戏 */
+.sc-blank {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 13px;
+  border: 1px dashed color-mix(in srgb, var(--line) 65%, var(--ink-3));
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color .16s var(--ease), color .16s var(--ease), background .16s var(--ease);
+}
+
+.sc-blank:hover {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  color: var(--brand);
+}
+
+.sc-blank-plus {
+  font-style: normal;
+  font-size: 15px;
+  line-height: 1;
+  opacity: .85;
+}
+
+.sc-blank-t {
+  font-size: 12.5px;
+}
+
+.sc-list > .sc-blank {
+  align-self: center;
 }

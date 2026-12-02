@@ -1322,7 +1322,11 @@
   function renderUser() {
     var menu = $('#userMenu');
 
-    // 没登录：藏掉添加/设置，右上角换成「登录」
+    // 游客在客户端里也能进编辑模式（只能管本机快捷方式）
+    var canEditClient = !!(window.desktopAPI && window.desktopAPI.isDesktop);
+    $('#editBtn').hidden = !(authUser || canEditClient);
+
+    // 没登录：藏掉设置，右上角换成「登录」
     if (!authUser) {
       menu.hidden = true;
       $('#settingsBtn').hidden = true;
@@ -1339,7 +1343,6 @@
     $('#dropRole').textContent = authUser.username + ' · ' + (roles[authUser.role] || authUser.role);
     $('#usersItem').hidden = !perms.users;
 
-    $('#editBtn').hidden = !authUser;
     $('#settingsBtn').hidden = !perms.settings;
   }
 
@@ -1372,11 +1375,12 @@
     return '<section class="sc-sec" id="scSec">' +
       '<div class="sc-head" data-sc-head="1"' + (sorting ? ' draggable="true"' : '') + '>' +
         '<h3>快捷方式 <span class="sc-sub">本机程序</span></h3>' +
-        '<button class="sc-add" type="button" data-sc-add="1">＋ 添加程序</button>' +
+        '' +
       '</div>' +
       (list.length
         ? '<div class="sc-list" id="scList">' + items + '</div>'
-        : '<p class="sc-empty">还没有快捷方式。点右上角页签栏的 ＋，在面板里点「添加程序」选一个 exe' + (authUser ? '；' : '（游客也可用，存在本机）') + '。</p>') +
+        : '<p class="sc-empty">还没有快捷方式。点右上角「编辑」，再点「添加程序」选一个 exe' +
+          (authUser ? '。' : '（游客也能用，存在本机）。') + '</p>') +
     '</section>';
   }
 
