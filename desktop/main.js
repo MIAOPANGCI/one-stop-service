@@ -2223,6 +2223,27 @@ function downloadAndInstall(rel) {
       currentReq = req;
     });
 
+    // CONNECT 阶段本身也会报错（代理没开、被掐断），以前这里没监听，
+    // 于是直接冒成「socket hang up」还带着未捕获异常
+    conn.on('error', (e) => {
+      updateLog('代理隧道失败（第 ' + (attempt + 1) + ' 次）：' + e.message);
+
+      if (attempt < 2) {
+        attempt++;
+        dlSet(id, 0, '代理连接中断，重试 ' + attempt + '/2…');
+        setTimeout(() => dl(url, 3), 1500);
+        return;
+      }
+
+      dlFail('通过代理 ' + proxy + ' 连不上 GitHub（' + e.message + '）。可以试试关掉代理直连，或换一个代理地址。');
+    });
+
+    conn.on('timeout', () => {
+      try { conn.destroy(new Error('代理连接超时')); } catch (e) {}
+    });
+
+    conn.setTimeout(15000);
+
     conn.end();
     return conn;
   };
