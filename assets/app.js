@@ -1331,7 +1331,7 @@
   var editingShortcut = null;
 
   function shortcutsHtml() {
-    if (!DESKTOP || !authUser) return '';
+    if (!DESKTOP) return '';
 
     var list = state.shortcuts || [];
 
@@ -1359,7 +1359,7 @@
       '</div>' +
       (list.length
         ? '<div class="sc-list" id="scList">' + items + '</div>'
-        : '<p class="sc-empty">还没有快捷方式。点右上角「编辑」，再点「添加程序」选一个 exe。</p>') +
+        : '<p class="sc-empty">还没有快捷方式。点右上角页签栏的 ＋，在面板里点「添加程序」选一个 exe' + (authUser ? '；' : '（游客也可用，存在本机）') + '。</p>') +
     '</section>';
   }
 
@@ -1651,10 +1651,10 @@
       ? '已选 ' + parts.join(' · ')
       : (canSvc ? '拖动可调整顺序' : '拖动可调整顺序');
 
-    $('#pickDelBtn').hidden = !(canSvc || (DESKTOP && authUser));
+    $('#pickDelBtn').hidden = !(canSvc || (DESKTOP && (state.shortcuts || []).length));
     $('#pickAllBtn').hidden = !canSvc;
     $('#pickAddBtn').hidden = !canSvc;
-    $('#pickAddScBtn').hidden = !(DESKTOP && authUser);
+    $('#pickAddScBtn').hidden = !DESKTOP;
     $('#pickDelBtn').disabled = !(nSvc + nSc);
   }
 

@@ -61,6 +61,7 @@ function loadPrefs() {
       if (typeof raw.confirmClose === 'boolean') prefs.confirmClose = raw.confirmClose;
       if (typeof raw.trayHinted === 'boolean') prefs.trayHinted = raw.trayHinted;
       if (typeof raw.replacedExe === 'string') prefs.replacedExe = raw.replacedExe;
+      if (typeof raw.iconCustom === 'boolean') prefs.iconCustom = raw.iconCustom;
     }
   } catch (e) {}
 }
