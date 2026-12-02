@@ -1672,7 +1672,9 @@
       ? '已选 ' + parts.join(' · ')
       : (canSvc ? '拖动可调整顺序' : '可以拖快捷方式调顺序，也可以添加程序');
 
-    $('#pickDelBtn').hidden = !canSvc;
+    // 游客至少能删自己本机的快捷方式
+    $('#pickDelBtn').hidden = !(canSvc || (!authUser && (state.shortcuts || []).length));
+    $('#pickDelBtn').disabled = !(nSvc + nSc);
     $('#pickAllBtn').hidden = !canSvc;
     $('#pickAddBtn').hidden = !canSvc;
     $('#pickAddScBtn').hidden = !DESKTOP;
@@ -1717,9 +1719,14 @@
       }
 
       if (sids.length) {
-        jobs.push(api('POST', '/api/me/shortcuts/delete', { ids: sids }).then(function (d) {
-          if (d && d.shortcuts) state.shortcuts = d.shortcuts;
-        }));
+        if (!authUser) {
+          var keep = guestScRead().filter(function (x) { return sids.indexOf(x.id) < 0; });
+          guestScWrite(keep);
+        } else {
+          jobs.push(api('POST', '/api/me/shortcuts/delete', { ids: sids }).then(function (d) {
+            if (d && d.shortcuts) state.shortcuts = d.shortcuts;
+          }));
+        }
       }
 
       Promise.all(jobs).then(function () {
@@ -2871,6 +2878,12 @@
                 (res.d.rolesImported ? '、' + res.d.rolesImported + ' 个角色' : ''));
               if (res.d.missing) {
                 setTimeout(function () { toast('有 ' + res.d.missing + ' 个图片不在包里，可能显示不出来'); }, 1900);
+              }
+
+              if (res.d.fromVersion && res.d.fromVersion !== state.version) {
+                setTimeout(function () {
+                  toast('备份来自 v' + res.d.fromVersion + '，当前 v' + state.version + '，个别新设置可能没带过来');
+                }, 3600);
               }
             })
             .catch(function (e) { toast(e.message || '导入失败'); });

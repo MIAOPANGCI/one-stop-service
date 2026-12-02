@@ -640,6 +640,7 @@ function uploadRefs() {
 
   if (db && db.settings) {
     take(db.settings.logoImage);
+    take(db.settings.appIcon);        // 客户端图标也要带上，否则换机恢复后图标裂掉
     take(db.settings.heroImage);
     take(db.settings.heroImageDark);
   }
@@ -2091,6 +2092,14 @@ const server = http.createServer(function (req, res) {
     const clone = JSON.parse(JSON.stringify(db));
     clone.users = clone.users.map(publicUser);   // 绝不导出密码哈希
 
+    // 备份里写上是谁、什么版本导的，出问题时能对得上
+    clone.meta = {
+      app: 'one-stop-service',
+      version: VERSION,
+      exportedAt: nowIso(),
+      links: clone.links.length
+    };
+
     const files = [{
       name: 'portal.json',
       data: Buffer.from(JSON.stringify(clone, null, 2), 'utf8')
@@ -2150,6 +2159,9 @@ const server = http.createServer(function (req, res) {
         try { src = JSON.parse(buf.toString('utf8')); }
         catch (e) { throw new Error('JSON 格式错误'); }
       }
+
+      const meta = (src && src.meta) || {};
+      const fromVersion = String(meta.version || '');
 
       const payload = src && src.links ? src : (src && src.state ? src.state : null);
       if (!payload || !Array.isArray(payload.links)) throw new Error('导入文件格式不正确');
@@ -2256,6 +2268,16 @@ const server = http.createServer(function (req, res) {
         if (payload.settings.tabPopups) s.tabPopups = payload.settings.tabPopups === 'block' ? 'block' : 'allow';
       }
 
+      // 引用了包里没有的图（老 json 备份、或导入前被清理过），就地清空引用，
+      // 免得界面上留着裂图
+      ['logoImage', 'appIcon', 'heroImage', 'heroImageDark'].forEach(function (k) {
+        const v = String(db.settings[k] || '');
+        if (v.indexOf('/uploads/') !== 0) return;
+
+        const name = v.slice('/uploads/'.length).split('?')[0];
+        if (!name || !fs.existsSync(path.join(UPLOAD_DIR, name))) db.settings[k] = '';
+      });
+
       persist();
 
       // 配置引用了但包里没有的图片（多半是老的 json 备份），单独报出来
@@ -2272,6 +2294,7 @@ const server = http.createServer(function (req, res) {
       out.images = images;
       out.missing = missing;
       out.rolesImported = roleCount;
+      out.fromVersion = fromVersion;
       sendJson(res, 200, out);
     }).catch(function (e) { deny(400, e.message); });
     return;
