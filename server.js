@@ -1664,7 +1664,11 @@ const server = http.createServer(function (req, res) {
       site: {
         company: s.company, companyEn: s.companyEn, slogan: s.slogan,
         logo: s.logo, logoImage: s.logoImage, appIcon: s.appIcon, brandColor: s.brandColor,
-        heroImage: s.heroImage, heroImageDark: s.heroImageDark
+        heroImage: s.heroImage, heroImageDark: s.heroImageDark,
+        // 游客也要按管理员的设置渲染，不然「关闭首屏光晕」这类设置对他们无效
+        heroGlow: s.heroGlow, glowColor: s.glowColor, heroFoot: s.heroFoot,
+        heroShadow: s.heroShadow, heroShadowStrength: s.heroShadowStrength,
+        fontFamily: s.fontFamily, inkLight: s.inkLight, inkDark: s.inkDark
       }
     });
     return;

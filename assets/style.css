@@ -355,7 +355,8 @@ html[data-hero-tone="light"] .nav:not(.scrolled) {
     radial-gradient(560px 380px at 62% 8%, var(--glow-white), transparent 70%);
 }
 
-html[data-glow="off"] .hero-bg::after { display: none; }
+html[data-glow="off"] .hero-bg::after,
+html[data-glow="off"] .locked-glow { display: none; }
 
 .hero-veil {
   position: absolute;
@@ -3872,4 +3873,33 @@ body.has-tabs .nav { top: var(--tab-h); }
 
 .sc-list > .sc-blank {
   align-self: center;
+}
+
+/* 登录页左上角的返回主页 */
+.auth-back {
+  position: fixed;
+  top: 18px;
+  left: 20px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px 6px 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  text-decoration: none;
+  transition: color .16s var(--ease), background .16s var(--ease), border-color .16s var(--ease);
+}
+
+.auth-back svg {
+  width: 15px;
+  height: 15px;
+}
+
+.auth-back:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 12%, transparent);
 }

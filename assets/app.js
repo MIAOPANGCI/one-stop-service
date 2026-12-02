@@ -1284,8 +1284,21 @@
           s.logoImage = d.site.logoImage || '';
           s.heroImage = d.site.heroImage || '';
           s.heroImageDark = d.site.heroImageDark || '';
+          s.appIcon = d.site.appIcon || '';
+
+          if (typeof d.site.heroGlow === 'boolean') s.heroGlow = d.site.heroGlow;
+          if (typeof d.site.heroShadow === 'boolean') s.heroShadow = d.site.heroShadow;
+          if (d.site.heroShadowStrength !== undefined) s.heroShadowStrength = d.site.heroShadowStrength;
+          if (typeof d.site.glowColor === 'string') s.glowColor = d.site.glowColor;
+          if (typeof d.site.heroFoot === 'string') s.heroFoot = d.site.heroFoot;
+          if (typeof d.site.fontFamily === 'string') s.fontFamily = d.site.fontFamily;
+          if (typeof d.site.inkLight === 'string') s.inkLight = d.site.inkLight;
+          if (typeof d.site.inkDark === 'string') s.inkDark = d.site.inkDark;
+
           if (/^#[0-9a-fA-F]{6}$/.test(d.site.brandColor || '')) s.brandColor = d.site.brandColor;
         }
+        // 设置变了要重新套一遍（光晕、字体、文字色这些都是 applyType 干的）
+        applyType();
         renderGuest();
       })
       .catch(function () { renderGuest(); });
@@ -1308,6 +1321,7 @@
     $('#netPill').hidden = true;
     $('#settingsBtn').hidden = true;
     $('#userMenu').hidden = true;
+    $('#editBtn').hidden = true;   // 锁定页没东西可编辑，别留个没用的按钮
     if ($('#loginBtn')) $('#loginBtn').hidden = false;
     $('#offline').hidden = true;
 
