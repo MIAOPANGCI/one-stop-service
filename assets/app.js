@@ -1870,6 +1870,45 @@
   }
 
   /* ---------------- 网段地址编辑 ---------------- */
+  /* '192.168.' → '192.168.0.0/16'，'192.168.3.0/24' 原样；不合法返回空 */
+  function normNet(v) {
+    var raw = String(v == null ? '' : v).trim().replace(/\*+$/, '').replace(/\.$/, '');
+    if (!raw) return '';
+
+    var m = raw.match(/^(\d{1,3}(?:\.\d{1,3}){0,3})(?:\/(\d{1,2}))?$/);
+    if (!m) return '';
+
+    var parts = m[1].split('.').map(Number);
+    var okIp = parts.every(function (n) { return n >= 0 && n <= 255; });
+    if (!okIp) return '';
+
+    var given = parts.length;
+    while (parts.length < 4) parts.push(0);
+
+    var bits = m[2] !== undefined ? Number(m[2]) : (given >= 4 ? 24 : given * 8);
+    if (bits < 8 || bits > 32) return '';
+
+    var ip = ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+    var mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+    var base = (ip & mask) >>> 0;
+
+    return [(base >>> 24) & 255, (base >>> 16) & 255, (base >>> 8) & 255, base & 255].join('.') + '/' + bits;
+  }
+
+  function verAtLeast(v, min) {
+    var a = String(v || '').split('.').map(Number);
+    var b = String(min || '').split('.').map(Number);
+
+    for (var i = 0; i < 3; i++) {
+      var x = a[i] || 0;
+      var y = b[i] || 0;
+      if (x > y) return true;
+      if (x < y) return false;
+    }
+
+    return true;
+  }
+
   function lanRowHtml(net, url) {
     return '<div class="lan-row">' +
       '<input class="lan-net" type="text" placeholder="192.168.3.0/24" value="' + esc(net || '') + '">' +
@@ -1892,18 +1931,23 @@
 
   function collectLanRows() {
     var out = [];
+    var bad = '';
 
     [].forEach.call(document.querySelectorAll('#lanRows .lan-row'), function (row) {
-      var net = row.querySelector('.lan-net').value.trim();
-      var url = normalizeUrl(row.querySelector('.lan-url').value);
+      var rawNet = row.querySelector('.lan-net').value.trim();
+      var rawUrl = row.querySelector('.lan-url').value.trim();
 
-      if (!net && !url) return;
-      if (!net || !url) return;
+      if (!rawNet && !rawUrl) return;
 
-      out.push({ net: net, url: url });
+      if (!rawNet || !rawUrl) { bad = bad || '网段和地址要成对填写'; return; }
+
+      var net = normNet(rawNet);
+      if (!net) { bad = bad || ('网段写得不对：' + rawNet); return; }
+
+      out.push({ net: net, url: normalizeUrl(rawUrl) });
     });
 
-    return out;
+    return { rows: out, bad: bad };
   }
 
   function openLinkModal(link) {
@@ -1919,6 +1963,11 @@
     $('#f-wan').value = link ? link.urlWan || '' : '';
     $('#f-noframe').checked = !!(link && link.noFrame);
     paintLanRows(link && link.lanUrls);
+
+    // 服务端太老的话，网段地址会被静默丢掉，先说明白
+    var old = state.version && !verAtLeast(state.version, '1.6.15');
+    $('#lanNetWarn').hidden = !old;
+    if (old) $('#lanNetWarn').textContent = '服务端还是 v' + state.version + '，网段地址需要 1.6.15 以上才会保存，请先更新服务端。';
 
     formIcon = link ? (link.icon || '') : '';
     formColor = link ? (/^#[0-9a-fA-F]{6}$/.test(link.color || '') ? link.color : PALETTE[0])
@@ -1953,6 +2002,9 @@
     if (!lan && !wan) { $('#urlWarn').hidden = false; $('#f-lan').focus(); return; }
     $('#urlWarn').hidden = true;
 
+    var lanRows = collectLanRows();
+    if (lanRows.bad) { toast(lanRows.bad); return; }
+
     var payload = {
       name: name,
       cat: $('#f-cat').value.trim() || '未分类',
@@ -1961,7 +2013,7 @@
       color: formColor,
       urlLan: lan,
       urlWan: wan,
-      lanUrls: collectLanRows(),
+      lanUrls: lanRows.rows,
       noFrame: $('#f-noframe').checked
     };
 

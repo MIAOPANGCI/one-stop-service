@@ -1283,19 +1283,42 @@ function finish(ok) {
  * ---------------------------------------------------------- */
 /* 网段写法统一成 CIDR：192.168.3.0/24；也接受 192.168.3.* / 192.168.3. */
 function cleanNet(v) {
-  const raw = String(v == null ? '' : v).trim();
+  const raw = String(v == null ? '' : v).trim().replace(/\*+$/, '').replace(/\.$/, '');
   if (!raw) return '';
 
-  const m = raw.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/);
+  // 192.168.3.0/24、192.168.3.、192.168.、192.168 ，都按「前几段」补齐
+  const m = raw.match(/^(\d{1,3}(?:\.\d{1,3}){0,3})(?:\/(\d{1,2}))?$/);
   if (!m) return '';
 
-  const ip = [m[1], m[2], m[3], m[4]].map(Number);
-  if (ip.some(function (n) { return n < 0 || n > 255; })) return '';
+  const parts = m[1].split('.').map(Number);
+  if (parts.some(function (n) { return !(n >= 0 && n <= 255); })) return '';
 
-  let bits = m[5] === undefined ? 24 : Number(m[5]);
-  if (bits < 8 || bits > 32) bits = 24;
+  const given = parts.length;
+  while (parts.length < 4) parts.push(0);
 
-  return ip.join('.') + '/' + bits;
+  // 没写 /n 时按写了几段推：192.168. → /16，192.168.3. → /24，四个段 → /24
+  let bits;
+  if (m[2] !== undefined) {
+    bits = Number(m[2]);
+  } else {
+    bits = given >= 4 ? 24 : given * 8;
+  }
+
+  if (bits < 8 || bits > 32) return '';
+
+  const net = parts.join('.') + '/' + bits;
+
+  // 主机位清零，便于比较和显示
+  const ip = parts[0] * 16777216 + parts[1] * 65536 + parts[2] * 256 + parts[3];
+  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+  const base = (ip & mask) >>> 0;
+
+  return [
+    (base >>> 24) & 255,
+    (base >>> 16) & 255,
+    (base >>> 8) & 255,
+    base & 255
+  ].join('.') + '/' + bits;
 }
 
 function cleanLanUrls(list) {

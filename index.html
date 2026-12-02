@@ -229,7 +229,8 @@
     <button class="btn-text sm" id="lanNetMine" type="button">用我的网段</button>
   </span>
   <div class="lan-rows" id="lanRows"></div>
-  <small class="hint">访问者 IP 落在哪个网段就用哪条地址；都不匹配时用上面的内网地址。</small>
+  <small class="hint">写法：<code>192.168.</code> 认前两段、<code>192.168.3.</code> 认前三段、<code>192.168.3.0/24</code> 也可以。访问者 IP 落在哪个网段就用哪条，都不匹配时用上面的内网地址。</small>
+  <p class="warn-line" id="lanNetWarn" hidden></p>
 </div>
 
 <p class="warn-line" id="urlWarn" hidden>内网、外网地址至少填一个</p>
