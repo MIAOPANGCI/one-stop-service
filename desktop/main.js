@@ -600,11 +600,15 @@ function showAbout() {
     ['服务端', serverOrigin() || '（未设置）']
   ];
 
-  // 图标直接内联，省得去读文件路径
+  // 图标直接内联，省得去读文件路径。
+  // 没上传过客户端图标时用内置那只猫，和托盘保持一致
   let logoSrc = '';
   try {
-    logoSrc = 'data:image/png;base64,' +
-      fs.readFileSync(path.join(__dirname, 'build', 'icon.png')).toString('base64');
+    const icoFile = prefs.iconCustom
+      ? path.join(__dirname, 'build', 'icon.png')
+      : (defaultIconPath() || path.join(__dirname, 'build', 'icon.png'));
+
+    logoSrc = 'data:image/png;base64,' + fs.readFileSync(icoFile).toString('base64');
   } catch (e) {}
 
   const logo = logoSrc
