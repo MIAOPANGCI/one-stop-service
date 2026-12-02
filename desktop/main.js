@@ -1171,6 +1171,84 @@ ipcMain.handle('portal:icons', async (e, list) => {
   return out.map(function (x) { return x || ''; });
 });
 
+/* ---------------- 桌面 / 开始菜单快捷方式图标 ---------------- */
+function shortcutPaths() {
+  const names = ['企业服务大厅.lnk'];
+  const dirs = [];
+
+  try { dirs.push(app.getPath('desktop')); } catch (e) {}
+  try { dirs.push(path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')); } catch (e) {}
+  try { dirs.push('C:\\Users\\Public\\Desktop'); } catch (e) {}
+
+  const out = [];
+
+  dirs.forEach(function (d) {
+    names.forEach(function (n) {
+      const p = path.join(d, n);
+      if (fs.existsSync(p)) out.push(p);
+    });
+  });
+
+  return out;
+}
+
+/* 把图标指到指定文件（exe 或自定义 .ico），目标路径不动 */
+function pointShortcutsTo(iconFile) {
+  if (!iconFile || !fs.existsSync(iconFile)) return 0;
+
+  let n = 0;
+
+  shortcutPaths().forEach(function (p) {
+    try {
+      shell.writeShortcutLink(p, 'update', { icon: iconFile, iconIndex: 0 });
+      n++;
+    } catch (e) {}
+  });
+
+  // 资源管理器图标有缓存，戳一下让它重读（失败无所谓）
+  if (n) {
+    try {
+      require('child_process').spawn('ie4uinit.exe', ['-show'], { detached: true, stdio: 'ignore' }).unref();
+    } catch (e) {}
+  }
+
+  return n;
+}
+
+/* 原生图 → 多尺寸 .ico，给快捷方式用 */
+function writeIco(img, file) {
+  try {
+    const sizes = [16, 24, 32, 48, 64, 128, 256];
+    const frames = sizes.map(function (sz) {
+      return { size: sz, png: img.resize({ width: sz, height: sz, quality: 'best' }).toPNG() };
+    });
+
+    const header = Buffer.alloc(6);
+    header.writeUInt16LE(0, 0);
+    header.writeUInt16LE(1, 2);
+    header.writeUInt16LE(frames.length, 4);
+
+    const dir = Buffer.alloc(16 * frames.length);
+    let offset = 6 + dir.length;
+
+    frames.forEach(function (f, i) {
+      const o = i * 16;
+      dir[o] = f.size === 256 ? 0 : f.size;
+      dir[o + 1] = f.size === 256 ? 0 : f.size;
+      dir.writeUInt16LE(1, o + 4);
+      dir.writeUInt16LE(32, o + 6);
+      dir.writeUInt32LE(f.png.length, o + 8);
+      dir.writeUInt32LE(offset, o + 12);
+      offset += f.png.length;
+    });
+
+    fs.writeFileSync(file, Buffer.concat([header, dir].concat(frames.map(function (f) { return f.png; }))));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 /* 取图片字节：只认 http(s)，最多 6MB */
 function fetchBuffer(url, depth) {
   return new Promise((resolve, reject) => {
@@ -1234,6 +1312,12 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
     if (tray) {
       try { tray.setImage(img.resize({ width: 16, height: 16 })); } catch (err) {}
     }
+
+    // 快捷方式也跟着换：把图写成 ico，指过去
+    try {
+      const ico = path.join(app.getPath('userData'), 'shortcut-icon.ico');
+      if (writeIco(img, ico)) pointShortcutsTo(ico);
+    } catch (e) {}
 
     return { ok: true };
   } catch (err) {
@@ -2082,6 +2166,11 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setUserAgent(
       session.defaultSession.getUserAgent() + ' CorpPortalDesktop/' + app.getVersion()
     );
+
+    // 装完/升级后，桌面上已有的快捷方式图标也跟上（图标取自 exe）
+    if (app.isPackaged) {
+      try { pointShortcutsTo(process.execPath); } catch (e) {}
+    }
 
     hookDownloads();
     buildMenu();
