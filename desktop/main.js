@@ -98,6 +98,13 @@ function defaultIconPath() {
   return fs.existsSync(p) ? p : '';
 }
 
+/* 托盘用多尺寸 ico，缩放/高 DPI 下比 16px 位图清楚 */
+function defaultTrayIconPath() {
+  const ico = path.join(__dirname, 'build', 'tray.ico');
+  if (fs.existsSync(ico)) return ico;
+  return defaultIconPath();
+}
+
 function iconPath() {
   const p = path.join(__dirname, 'build', 'icon.png');
   return fs.existsSync(p) ? p : undefined;
@@ -342,12 +349,13 @@ function showMain() {
 function ensureTray() {
   if (tray) return tray;
 
-  // 没自定义图标时，托盘用内置那只猫
-  const ico = (prefs.iconCustom ? iconPath() : (defaultIconPath() || iconPath()));
+  // 没自定义图标时，托盘用内置那只猫（ico 自带多尺寸，别再强行缩到 16）
+  const useDefault = !prefs.iconCustom;
+  const ico = useDefault ? (defaultTrayIconPath() || iconPath()) : iconPath();
   if (!ico) return null;
 
   let img = nativeImage.createFromPath(ico);
-  if (!img.isEmpty()) img = img.resize({ width: 16, height: 16 });
+  if (!img.isEmpty() && !useDefault) img = img.resize({ width: 16, height: 16 });
 
   try {
     tray = new Tray(img);
@@ -1399,7 +1407,13 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
     if (win && !win.isDestroyed()) win.setIcon(img);
 
     if (tray) {
-      try { tray.setImage(img.resize({ width: 16, height: 16 })); } catch (err) {}
+      try {
+        const t = (raw === 'app:default' && defaultTrayIconPath())
+          ? nativeImage.createFromPath(defaultTrayIconPath())
+          : img.resize({ width: 16, height: 16 });
+
+        if (!t.isEmpty()) tray.setImage(t);
+      } catch (err) {}
     }
 
     // 快捷方式也跟着换：把图写成 ico，指过去
