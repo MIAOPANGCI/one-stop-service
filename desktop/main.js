@@ -341,6 +341,11 @@ function createWindow() {
 
   win.on('close', handleClose);
   win.on('closed', () => { win = null; });
+
+  // 主窗口动一下，下载浮窗跟着待在框里
+  const reclamp = () => { if (dlWin && !dlWin.isDestroyed()) placeDlWindow(dlWin); };
+  win.on('move', reclamp);
+  win.on('resize', reclamp);
 }
 
 /* ---------------- 托盘 / 关闭行为 ---------------- */
@@ -801,7 +806,8 @@ ipcMain.on('portal:relaunch', () => {
    1. 先让用户选保存路径，选完才开始真正下载；取消就整条取消，不显示进度。
    2. 多个文件同时下时在同一个小窗里排队，而不是一开一关地闪。 */
 
-const DL_W = 420;
+const DL_W = 460;
+const DL_MIN_W = 380;
 const DL_ROW_H = 58;
 const DL_GAP = 10;
 const DL_PAD = 24;
@@ -909,17 +915,30 @@ function placeDlWindow(w) {
     const b = win.getBounds();
     const h = dlHeight();
     const pad = 10;
+    const ww = Math.min(DL_W, Math.max(DL_MIN_W, b.width - pad * 2));
 
-    // 只能在主窗口的框里活动：窗口贴边、或比浮窗还窄时也不能飘到外面
-    const minX = b.x + pad;
-    const minY = b.y + pad;
-    const maxX = b.x + b.width - DL_W - pad;
-    const maxY = b.y + b.height - h - pad;
+    // 主窗口和屏幕工作区取交集：两边都不越界
+    let area = { x: b.x, y: b.y, width: b.width, height: b.height };
 
-    const x = Math.max(minX, Math.min(maxX, Math.round(b.x + b.width - DL_W - 28)));
-    const y = Math.max(minY, Math.min(maxY, Math.round(b.y + b.height - h - 64)));
+    try {
+      const disp = require('electron').screen.getDisplayMatching(b).workArea;
+      const x1 = Math.max(area.x, disp.x);
+      const y1 = Math.max(area.y, disp.y);
+      const x2 = Math.min(area.x + area.width, disp.x + disp.width);
+      const y2 = Math.min(area.y + area.height, disp.y + disp.height);
 
-    w.setBounds({ x, y, width: DL_W, height: h });
+      if (x2 - x1 > 200 && y2 - y1 > 80) area = { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+    } catch (e) {}
+
+    const minX = area.x + pad;
+    const minY = area.y + pad;
+    const maxX = area.x + area.width - ww - pad;
+    const maxY = area.y + area.height - h - pad;
+
+    const x = Math.max(minX, Math.min(maxX, Math.round(area.x + area.width - ww - 20)));
+    const y = Math.max(minY, Math.min(maxY, Math.round(area.y + area.height - h - 56)));
+
+    w.setBounds({ x, y, width: ww, height: h });
   } catch (e) {}
 }
 
@@ -935,6 +954,8 @@ function ensureDlWindow() {
   const self = new BrowserWindow({
     width: DL_W,
     height: dlHeight(),
+    minWidth: DL_MIN_W,
+    minHeight: 96,
     frame: false,
     resizable: true,
     minimizable: false,

@@ -171,16 +171,30 @@
   var lastIconSrc = '';
 
   /* 客户端窗口 / 任务栏图标跟着服务端 logo 走 */
+  var settingsReady = false;
+  var iconCleared = false;   // 用户主动移除客户端图标
+
   function syncAppIcon() {
     if (!DESKTOP || !window.desktopAPI || !window.desktopAPI.setIcon) return;
 
+    // 退出登录会跳走/重载，这时 state.settings 是空的，
+    // 再同步一次就会把「app:default」发过去，图标被打回猫咪
+    if (!settingsReady) return;
+
     // 客户端图标只看「客户端图标」这一项，没填就用内置的，不跟页面 logo 混用
     var raw = (state.settings && state.settings.appIcon) || '';
-    var src = raw ? null : 'app:default';
+    var src = null;
 
     if (raw) {
       try { src = new URL(raw, location.origin).href; } catch (e) { return; }
+    } else if (iconCleared) {
+      // 只有用户明确点了「移除」才回默认；
+      // 否则（比如刚退出登录、设置还没读全）什么都不做，免得把图打回猫咪
+      src = 'app:default';
+    } else {
+      return;
     }
+
     if (src === lastIconSrc) return;
 
     lastIconSrc = src;
@@ -219,6 +233,8 @@
     }
     if (data && data.user !== undefined) authUser = data.user;
     if (data && data.perms) perms = data.perms;
+    if (data && data.state && data.state.settings) settingsReady = true;
+
     if (data && data.state && Array.isArray(data.state.shortcuts)) state.shortcuts = data.state.shortcuts;
 
     // 游客没有服务端存储，快捷方式放本机
@@ -1356,6 +1372,7 @@
     return '<section class="sc-sec" id="scSec">' +
       '<div class="sc-head" data-sc-head="1"' + (sorting ? ' draggable="true"' : '') + '>' +
         '<h3>快捷方式 <span class="sc-sub">本机程序</span></h3>' +
+        '<button class="sc-add" type="button" data-sc-add="1">＋ 添加程序</button>' +
       '</div>' +
       (list.length
         ? '<div class="sc-list" id="scList">' + items + '</div>'
@@ -2641,6 +2658,7 @@
       if (!ok) return;
       closeModal($('#setModal'));
       syncAppIcon();
+      iconCleared = false;
       applyType();
       refreshNet();
 
@@ -3129,6 +3147,7 @@
     groups.addEventListener('click', function (e) {
       /* 本机快捷方式 */
       if (e.target.closest('#scAddBtn')) { addShortcut(); return; }
+      if (e.target.closest('[data-sc-add]')) { addShortcut(); return; }
 
       var scItem = e.target.closest('.sc-item');
       if (scItem) {
@@ -3267,7 +3286,9 @@
     $('#appIconUploadBtn').addEventListener('click', function () { $('#appIconFile').click(); });
     $('#appIconClearBtn').addEventListener('click', function () {
       formAppIcon = '';
+      iconCleared = true;
       paintAppIconPreview();
+      toast('保存后客户端图标恢复默认');
     });
 
     onPickFile('#appIconFile', function (f) {

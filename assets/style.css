@@ -3809,3 +3809,23 @@ body.has-tabs .nav { top: var(--tab-h); }
   font-weight: 600;
   vertical-align: 1px;
 }
+
+/* 快捷方式标题右边的小按钮 */
+.sc-add {
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color .16s var(--ease), border-color .16s var(--ease), background .16s var(--ease);
+}
+
+.sc-add:hover {
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+}
