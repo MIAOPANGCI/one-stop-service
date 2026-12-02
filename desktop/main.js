@@ -2088,6 +2088,7 @@ function downloadAndInstall(rel) {
   const picked = pickAsset(rel);
 
   if (!picked || !picked.asset) {
+    updateLog('没有可用附件（assets=' + JSON.stringify((rel.assets || []).map(function (a) { return a.name; })) + '），打开发布页');
     if (!(rel.assets || []).some((a) => /\.exe$/i.test(a.name))) shell.openExternal(rel.html_url);
     return;
   }
@@ -2096,6 +2097,8 @@ function downloadAndInstall(rel) {
   const kind = picked.kind;
 
   const proxy = normalizeProxy(prefs.updateProxy || process.env.PORTAL_UPDATE_PROXY || '');
+
+  updateLog('开始更新：kind=' + kind + ' asset=' + asset.name + ' 大小=' + Math.round((asset.size || 0) / 1048576) + 'MB 代理=' + (proxy || '直连') + ' 地址=' + asset.browser_download_url);
 
   const target = path.join(app.getPath('temp'), asset.name);
   let currentReq = null;
@@ -2107,13 +2110,22 @@ function downloadAndInstall(rel) {
   });
 
   dlSet(id, 0, '连接中…');
+  updateLog('下载窗口已创建，等待响应（代理=' + (proxy || '直连') + '）');
 
   const openStream = (url, onRes) => {
     const u = new URL(url);
     const headers = { 'User-Agent': 'corp-portal-desktop' };
 
     if (!proxy) {
-      return https.get(url, { headers: headers }, onRes);
+      const req = https.get(url, { headers: headers }, onRes);
+
+      req.on('error', (e) => { updateLog('直连失败：' + e.message); dlFail('连不上服务器：' + e.message); });
+      req.setTimeout(20000, () => {
+        try { req.destroy(new Error('连接超时（20 秒）')); } catch (e) {}
+      });
+      currentReq = req;
+
+      return req;
     }
 
     // 走代理：先 CONNECT 一条隧道，再在这条 socket 上发 https 请求
@@ -2130,7 +2142,8 @@ function downloadAndInstall(rel) {
       if (res.statusCode !== 200) {
         socket.destroy();
         currentReq = null;
-        dlFail('代理返回 ' + res.statusCode);
+        updateLog('代理 CONNECT 返回 ' + res.statusCode);
+        dlFail('代理返回 ' + res.statusCode + '，检查「更新代理」填得对不对');
         return;
       }
       const req = https.request({
@@ -2157,6 +2170,8 @@ function downloadAndInstall(rel) {
 
   const dl = (url, redirects) => {
     const req = openStream(url, (res) => {
+      updateLog('响应 ' + res.statusCode + ' ' + (res.headers.location || ''));
+
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects > 0) {
         res.resume();
         return dl(res.headers.location, redirects - 1);
@@ -2190,6 +2205,7 @@ function downloadAndInstall(rel) {
       file.on('finish', () => {
         file.close(() => {
           dlFinish(id, 'ok', '下载完成');
+          updateLog('下载完成：' + target + '（' + Math.round(got / 1048576) + 'MB）');
 
           if (kind === 'unpacked') {
             installUnpacked(target, asset.name, id);
@@ -2261,6 +2277,7 @@ function downloadAndInstall(rel) {
           });
 
           if (go === 0) {
+            updateLog('启动安装程序：' + target);
             spawn(target, [], { detached: true, stdio: 'ignore' }).unref();
             quitForInstall();
           } else {
