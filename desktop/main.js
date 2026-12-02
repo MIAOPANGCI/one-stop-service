@@ -100,15 +100,42 @@ function defaultIconPath() {
 
 /* 托盘用多尺寸 ico，缩放/高 DPI 下比 16px 位图清楚 */
 /* 上传的客户端图标会被写成这个 ico，托盘/快捷方式都用它 */
+/* 上传的客户端图标：单独存一套文件名，别和内置图互相覆盖 */
 function customIconPath() {
-  const p = path.join(app.getPath('userData'), 'shortcut-icon.ico');
+  const p = path.join(app.getPath('userData'), 'app-icon.ico');
   return fs.existsSync(p) ? p : '';
 }
 
 /* 同一张图的 png 版，给「关于」窗那种 <img> 场景用 */
 function customIconPng() {
-  const p = path.join(app.getPath('userData'), 'shortcut-icon.png');
+  const p = path.join(app.getPath('userData'), 'app-icon.png');
   return fs.existsSync(p) ? p : '';
+}
+
+/* 内置图标转出来的 ico（快捷方式用），第一次用时生成，之后复用 */
+function defaultIco() {
+  const out = path.join(app.getPath('userData'), 'default-icon.ico');
+  if (fs.existsSync(out)) return out;
+
+  const png = defaultIconPath();
+  if (!png) return '';
+
+  try {
+    const img = nativeImage.createFromPath(png);
+    if (!img.isEmpty() && writeIco(img, out)) return out;
+  } catch (e) {}
+
+  return '';
+}
+
+/* 窗口/关于窗口当前该用的图：上传过就用上传的 */
+function currentIconFile() {
+  if (prefs.iconCustom) {
+    const p = customIconPng() || customIconPath();
+    if (p) return p;
+  }
+
+  return defaultIconPath() || iconPath();
 }
 
 function defaultTrayIconPath() {
@@ -266,7 +293,7 @@ function createWindow() {
     minHeight: 620,
     backgroundColor: '#0e141a',
     title: '企业信息中心',
-    icon: iconPath(),
+    icon: currentIconFile(),
     autoHideMenuBar: prefs.hideMenuBar,
     webPreferences: {
       preload: path.join(__dirname, 'host-preload.js'),
@@ -362,7 +389,7 @@ function ensureTray() {
   if (tray) return tray;
 
   // 自定义过就用上传的那张（已经存成 ico），否则用内置的猫
-  const custom = prefs.iconCustom ? customIconPath() : '';
+  const custom = prefs.iconCustom ? (customIconPath() || customIconPng()) : '';
   const useDefault = !custom;
   const ico = custom || defaultTrayIconPath() || iconPath();
   if (!ico) return null;
@@ -617,9 +644,7 @@ function showAbout() {
   // 没上传过客户端图标时用内置那只猫，和托盘保持一致
   let logoSrc = '';
   try {
-    const icoFile = (prefs.iconCustom && (customIconPng() || customIconPath()))
-      || defaultIconPath()
-      || path.join(__dirname, 'build', 'icon.png');
+    const icoFile = currentIconFile();
 
     logoSrc = 'data:image/png;base64,' + fs.readFileSync(icoFile).toString('base64');
   } catch (e) {}
@@ -1265,8 +1290,13 @@ function isOurShortcut(p) {
 /* 自定义 logo 生成的 ico，有就用它，否则用 exe 自带的图标 */
 function shortcutIconFile() {
   try {
-    const p = path.join(app.getPath('userData'), 'shortcut-icon.ico');
-    if (fs.existsSync(p)) return p;
+    if (prefs.iconCustom) {
+      const p = customIconPath();
+      if (p) return p;
+    }
+
+    const d = defaultIco();
+    if (d) return d;
   } catch (e) {}
 
   return process.execPath;
@@ -1441,19 +1471,23 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
 
     // 快捷方式也跟着换：把图写成 ico，指过去
     try {
-      const ico = path.join(app.getPath('userData'), 'shortcut-icon.ico');
       const isDefault = raw === 'app:default';
+      const icoFile = isDefault
+        ? path.join(app.getPath('userData'), 'default-icon.ico')
+        : path.join(app.getPath('userData'), 'app-icon.ico');
 
-      try {
-        fs.writeFileSync(path.join(app.getPath('userData'), 'shortcut-icon.png'),
-          img.resize({ width: 256, height: 256, quality: 'best' }).toPNG());
-      } catch (e) {}
+      if (!isDefault) {
+        try {
+          fs.writeFileSync(path.join(app.getPath('userData'), 'app-icon.png'),
+            img.resize({ width: 256, height: 256, quality: 'best' }).toPNG());
+        } catch (e) {}
+      }
 
-      if (writeIco(img, ico)) {
+      if (writeIco(img, icoFile)) {
         // 内置图标不算「自定义」，重启后还要按默认来
         prefs.iconCustom = !isDefault;
         savePrefs();
-        syncShortcutIcons(ico, { create: false });
+        syncShortcutIcons(icoFile, { create: false });
       }
     } catch (e) {}
 
@@ -2304,6 +2338,31 @@ function downloadAndInstall(rel) {
   dl(asset.browser_download_url, 3);
 }
 
+/* 老版本把上传的图标存成 shortcut-icon.ico，换成新文件名，别和内置图混 */
+function migrateIconFiles() {
+  try {
+    const ud = app.getPath('userData');
+    const pairs = [['shortcut-icon.ico', 'app-icon.ico'], ['shortcut-icon.png', 'app-icon.png']];
+
+    pairs.forEach(function (pair) {
+      const old = path.join(ud, pair[0]);
+      const now = path.join(ud, pair[1]);
+      if (!fs.existsSync(old)) return;
+
+      try {
+        if (!fs.existsSync(now)) fs.renameSync(old, now);
+        else fs.unlinkSync(old);
+
+        // 有旧文件说明以前传过图，标记一下，别被默认图盖回去
+        if (pair[1] === 'app-icon.ico') {
+          prefs.iconCustom = true;
+          savePrefs();
+        }
+      } catch (e) {}
+    });
+  } catch (e) {}
+}
+
 /* ---------------- 老数据迁移 ---------------- */
 /* 程序改名后 userData 目录也跟着变（portal-desktop → 企业信息中心），
    把老的 prefs 搬过来，免得连服务端地址都丢了 */
@@ -2349,43 +2408,14 @@ if (!app.requestSingleInstanceLock()) {
       session.defaultSession.getUserAgent() + ' CorpPortalDesktop/' + app.getVersion()
     );
 
-    // 上传过客户端图标：重启后窗口图标要接着用那张
-    if (prefs.iconCustom) {
-      const c = customIconPath();
+    migrateIconFiles();
 
-      if (c) {
-        try {
-          const img = nativeImage.createFromPath(c);
-          if (!img.isEmpty() && win && !win.isDestroyed()) win.setIcon(img);
-        } catch (e) {}
-      }
-    }
-
-    // 没上传过图标：窗口、托盘、快捷方式都用内置的
-    if (!prefs.iconCustom) {
-      const def = defaultIconPath();
-
-      if (def) {
-        try {
-          const img = nativeImage.createFromPath(def);
-          if (!img.isEmpty()) {
-            if (win && !win.isDestroyed()) win.setIcon(img);
-
-            const ico = path.join(app.getPath('userData'), 'shortcut-icon.ico');
-            if (writeIco(img, ico)) syncShortcutIcons(ico, { create: true });
-          }
-        } catch (e) { logStart('default icon failed: ' + e.message); }
-      }
-    }
-
-    // 装完/升级后，桌面上已有的快捷方式图标也跟上（图标取自 exe）
-    if (app.isPackaged) {
-      try {
-      const r = syncShortcutIcons(null, { create: true });
-      logStart('shortcut sync: updated=' + r.updated + ' created=' + r.created + ' icon=' + r.icon);
+    // 快捷方式图标：上传的优先，没有就用内置猫；桌面一个都没有就建一个
+    try {
+      const r = syncShortcutIcons(null, { create: app.isPackaged });
+      logStart('shortcut sync: updated=' + r.updated + ' created=' + r.created + ' icon=' + r.icon + ' custom=' + !!prefs.iconCustom);
     } catch (e) {
       logStart('shortcut sync failed: ' + e.message);
-    }
     }
 
     hookDownloads();
