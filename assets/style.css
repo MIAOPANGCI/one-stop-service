@@ -3736,3 +3736,53 @@ body.has-tabs .nav { top: var(--tab-h); }
   color: var(--ink-3);
   opacity: .7;
 }
+
+/* ---------------- 按网段区分的地址 ---------------- */
+.lan-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lan-row {
+  display: grid;
+  grid-template-columns: 160px 1fr 28px;
+  gap: 8px;
+  align-items: center;
+}
+
+.lan-row input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.lan-row input:focus {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  background: var(--card);
+}
+
+.lan-row .lan-del {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.lan-row .lan-del:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+
+.lan-empty {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  padding: 2px 0 4px;
+}

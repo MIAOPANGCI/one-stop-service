@@ -1281,6 +1281,41 @@ function finish(ok) {
 /* ------------------------------------------------------------
  * 链接校验
  * ---------------------------------------------------------- */
+/* 网段写法统一成 CIDR：192.168.3.0/24；也接受 192.168.3.* / 192.168.3. */
+function cleanNet(v) {
+  const raw = String(v == null ? '' : v).trim();
+  if (!raw) return '';
+
+  const m = raw.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/);
+  if (!m) return '';
+
+  const ip = [m[1], m[2], m[3], m[4]].map(Number);
+  if (ip.some(function (n) { return n < 0 || n > 255; })) return '';
+
+  let bits = m[5] === undefined ? 24 : Number(m[5]);
+  if (bits < 8 || bits > 32) bits = 24;
+
+  return ip.join('.') + '/' + bits;
+}
+
+function cleanLanUrls(list) {
+  if (!Array.isArray(list)) return [];
+
+  const out = [];
+
+  list.slice(0, 12).forEach(function (row) {
+    if (!row) return;
+
+    const net = cleanNet(row.net);
+    const url = cleanUrl(row.url);
+    if (!net || !url) return;
+
+    out.push({ net: net, url: url });
+  });
+
+  return out;
+}
+
 function sanitizeLink(input, base) {
   const src = input || {};
   const out = Object.assign({}, base || {});
@@ -1296,6 +1331,7 @@ function sanitizeLink(input, base) {
   if ('urlLan' in src) out.urlLan = cleanUrl(src.urlLan);
   if ('urlWan' in src) out.urlWan = cleanUrl(src.urlWan);
   // 有些站点内嵌就是坏的（阻止挂载 / 依赖同源父页），单独标记走新窗口
+  if ('lanUrls' in src) out.lanUrls = cleanLanUrls(src.lanUrls);
   if ('noFrame' in src) out.noFrame = Boolean(src.noFrame);
   return out;
 }
@@ -1582,6 +1618,17 @@ const server = http.createServer(function (req, res) {
   };
 
   /* ---------- 健康检查 / 公开站点信息（免登录） ---------- */
+  if (pathname === '/api/net') {
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    let ip = fwd || (req.socket && (req.socket.remoteAddress || '')) || '';
+
+    ip = ip.replace(/^::ffff:/i, '');
+    if (ip === '::1') ip = '127.0.0.1';
+
+    sendJson(res, 200, { ok: true, ip: ip, lan: lanUrls() });
+    return;
+  }
+
   if (pathname === '/api/ping' && method === 'GET') {
     const s = db.settings;
     sendJson(res, 200, {

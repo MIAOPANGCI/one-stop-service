@@ -1171,6 +1171,76 @@ ipcMain.handle('portal:icons', async (e, list) => {
   return out.map(function (x) { return x || ''; });
 });
 
+/* 取图片字节：只认 http(s)，最多 6MB */
+function fetchBuffer(url, depth) {
+  return new Promise((resolve, reject) => {
+    if ((depth || 0) > 4) return reject(new Error('跳转太多层'));
+
+    let u;
+    try { u = new URL(url); } catch (e) { return reject(new Error('地址不对')); }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return reject(new Error('只支持 http(s)'));
+
+    const mod = u.protocol === 'https:' ? require('https') : require('http');
+
+    const req = mod.get(u, { timeout: 8000, headers: { 'User-Agent': 'CorpPortalDesktop/icon' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        return resolve(fetchBuffer(new URL(res.headers.location, u).toString(), (depth || 0) + 1));
+      }
+
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
+
+      const chunks = [];
+      let size = 0;
+
+      res.on('data', (c) => {
+        size += c.length;
+        if (size > 6 * 1024 * 1024) { req.destroy(); reject(new Error('图片太大')); return; }
+        chunks.push(c);
+      });
+
+      res.on('end', () => resolve(Buffer.concat(chunks)));
+    });
+
+    req.on('timeout', () => { req.destroy(); reject(new Error('超时')); });
+    req.on('error', reject);
+  });
+}
+
+/* 运行时换图标：窗口（任务栏）+ 托盘，传 data URL 或 http(s) 地址 */
+ipcMain.handle('portal:set-icon', async (e, src) => {
+  const raw = String(src || '');
+
+  try {
+    let img = null;
+
+    if (/^data:image\//i.test(raw)) {
+      img = nativeImage.createFromDataURL(raw);
+    } else if (/^https?:\/\//i.test(raw)) {
+      const buf = await fetchBuffer(raw);
+      img = nativeImage.createFromBuffer(buf);
+    } else {
+      return { ok: false, error: '不认识的图片来源' };
+    }
+
+    if (!img || img.isEmpty()) return { ok: false, error: '图片解不开' };
+
+    // 太大就缩一下，窗口图标 256 足够
+    const size = img.getSize();
+    if (size.width > 512 || size.height > 512) img = img.resize({ width: 256, height: 256 });
+
+    if (win && !win.isDestroyed()) win.setIcon(img);
+
+    if (tray) {
+      try { tray.setImage(img.resize({ width: 16, height: 16 })); } catch (err) {}
+    }
+
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('portal:open-path', async (e, target) => {
   const target_ = String(target || '');
   if (!target_) return { ok: false, error: '路径为空' };

@@ -167,6 +167,22 @@
     });
   }
 
+  var lastIconSrc = '';
+
+  /* 客户端窗口 / 任务栏图标跟着服务端 logo 走 */
+  function syncAppIcon() {
+    if (!DESKTOP || !window.desktopAPI || !window.desktopAPI.setIcon) return;
+
+    var src = (state.settings && state.settings.logoImage) || '';
+    if (!src) return;
+
+    try { src = new URL(src, location.origin).href; } catch (e) { return; }
+    if (src === lastIconSrc) return;
+
+    lastIconSrc = src;
+    window.desktopAPI.setIcon(src).catch(function () {});
+  }
+
   function applyPayload(data) {
     if (data && data.state) {
       state.settings = Object.assign({}, state.settings, data.state.settings || {});
@@ -345,7 +361,63 @@
   }
 
   /* ---------------- 地址选择 ---------------- */
+  /* ---------------- 网段匹配 ---------------- */
+  var myIp = '';
+
+  function fetchMyIp() {
+    return api('GET', '/api/net').then(function (d) {
+      if (d && d.ip) myIp = d.ip;
+      return myIp;
+    }).catch(function () { return ''; });
+  }
+
+  function ipToInt(ip) {
+    var p = String(ip || '').split('.');
+    if (p.length !== 4) return null;
+
+    var n = 0;
+    for (var i = 0; i < 4; i++) {
+      var v = Number(p[i]);
+      if (!(v >= 0 && v <= 255)) return null;
+      n = n * 256 + v;
+    }
+
+    return n;
+  }
+
+  /* '192.168.3.15' 在 '192.168.3.0/24' 里吗 */
+  function ipInNet(ip, cidr) {
+    var m = String(cidr || '').match(/^(\d+\.\d+\.\d+\.\d+)\/(\d{1,2})$/);
+    if (!m) return false;
+
+    var a = ipToInt(ip);
+    var b = ipToInt(m[1]);
+    var bits = Number(m[2]);
+    if (a === null || b === null || bits < 0 || bits > 32) return false;
+
+    if (bits === 0) return true;
+
+    var mask = (0xffffffff << (32 - bits)) >>> 0;
+    return ((a & mask) >>> 0) === ((b & mask) >>> 0);
+  }
+
+  /* 这条服务在当前网段下该用哪个内网地址 */
+  function lanByNet(link) {
+    var rows = link && link.lanUrls;
+    if (!rows || !rows.length || !myIp) return null;
+
+    for (var i = 0; i < rows.length; i++) {
+      if (ipInNet(myIp, rows[i].net)) return rows[i];
+    }
+
+    return null;
+  }
+
   function pickUrl(link) {
+    // 网段命中优先：不同网段内网地址不一样的服务靠这个
+    var netHit = lanByNet(link);
+    if (netHit && netHit.url) return { url: netHit.url, net: 'lan' };
+
     var lan = (link.urlLan || '').trim();
     var wan = (link.urlWan || '').trim();
     var mode = state.settings.netMode;
@@ -1089,6 +1161,7 @@
       }
 
       setTimeout(refreshWeakIcons, 0);
+      syncAppIcon();
       return;
     }
     empty.hidden = true;
@@ -1122,6 +1195,7 @@
     box.innerHTML = parts.join('');
 
     setTimeout(refreshWeakIcons, 0);
+    syncAppIcon();
   }
 
   function renderFoot() {
@@ -1795,6 +1869,43 @@
     applyBrand(v);
   }
 
+  /* ---------------- 网段地址编辑 ---------------- */
+  function lanRowHtml(net, url) {
+    return '<div class="lan-row">' +
+      '<input class="lan-net" type="text" placeholder="192.168.3.0/24" value="' + esc(net || '') + '">' +
+      '<input class="lan-url" type="text" placeholder="http://192.168.3.10:8080" value="' + esc(url || '') + '">' +
+      '<button class="lan-del" type="button" title="删除">✕</button>' +
+    '</div>';
+  }
+
+  function paintLanRows(rows) {
+    var box = $('#lanRows');
+    if (!box) return;
+
+    if (!rows || !rows.length) {
+      box.innerHTML = '<p class="lan-empty">还没加网段地址。例子：192.168.3.0/24 → http://192.168.3.10:8080</p>';
+      return;
+    }
+
+    box.innerHTML = rows.map(function (r) { return lanRowHtml(r.net, r.url); }).join('');
+  }
+
+  function collectLanRows() {
+    var out = [];
+
+    [].forEach.call(document.querySelectorAll('#lanRows .lan-row'), function (row) {
+      var net = row.querySelector('.lan-net').value.trim();
+      var url = normalizeUrl(row.querySelector('.lan-url').value);
+
+      if (!net && !url) return;
+      if (!net || !url) return;
+
+      out.push({ net: net, url: url });
+    });
+
+    return out;
+  }
+
   function openLinkModal(link) {
     if (!online) { toast('未连接服务端，暂时无法编辑'); return; }
     if (!canEdit()) { toast('当前账号没有编辑权限'); return; }
@@ -1807,6 +1918,7 @@
     $('#f-lan').value = link ? link.urlLan || '' : '';
     $('#f-wan').value = link ? link.urlWan || '' : '';
     $('#f-noframe').checked = !!(link && link.noFrame);
+    paintLanRows(link && link.lanUrls);
 
     formIcon = link ? (link.icon || '') : '';
     formColor = link ? (/^#[0-9a-fA-F]{6}$/.test(link.color || '') ? link.color : PALETTE[0])
@@ -1849,6 +1961,7 @@
       color: formColor,
       urlLan: lan,
       urlWan: wan,
+      lanUrls: collectLanRows(),
       noFrame: $('#f-noframe').checked
     };
 
@@ -2391,6 +2504,7 @@
     mutate('PUT', '/api/settings', payload, '设置已保存').then(function (ok) {
       if (!ok) return;
       closeModal($('#setModal'));
+      syncAppIcon();
       applyType();
       refreshNet();
 
@@ -3284,6 +3398,38 @@
     }, true);
 
     $('#pickAddScBtn').addEventListener('click', addShortcut);
+    $('#lanNetAdd').addEventListener('click', function () {
+      var box = $('#lanRows');
+      if (box.querySelector('.lan-empty')) box.innerHTML = '';
+      box.insertAdjacentHTML('beforeend', lanRowHtml('', ''));
+      var inputs = box.querySelectorAll('.lan-row');
+      var last = inputs[inputs.length - 1];
+      if (last) last.querySelector('.lan-net').focus();
+    });
+
+    $('#lanRows').addEventListener('click', function (e) {
+      var del = e.target.closest('.lan-del');
+      if (!del) return;
+
+      var row = del.closest('.lan-row');
+      if (row) row.remove();
+      if (!$('#lanRows').children.length) paintLanRows([]);
+    });
+
+    // 用我当前所在的 /24，省得手敲
+    $('#lanNetMine').addEventListener('click', function () {
+      if (!myIp) { toast('还没拿到本机 IP，稍后再试'); return; }
+
+      var m = myIp.match(/^(\d+\.\d+\.\d+)\.\d+$/);
+      var net = m ? m[1] + '.0/24' : '';
+      if (!net) { toast('本机 IP 看着不像内网地址：' + myIp); return; }
+
+      var box = $('#lanRows');
+      if (box.querySelector('.lan-empty')) box.innerHTML = '';
+      box.insertAdjacentHTML('beforeend',
+        lanRowHtml(net, normalizeUrl($('#f-lan').value) || ''));
+    });
+
     $('#bulkOpenBtn').addEventListener('click', openBulk);
     $('#bulkSaveBtn').addEventListener('click', saveBulk);
 
@@ -3650,6 +3796,7 @@
     });
 
     $('#retryBtn').addEventListener('click', function () {
+      fetchMyIp();
       loadState().then(function (ok) { if (ok) { toast('已重新连接'); refreshNet(); } });
     });
 
@@ -3720,6 +3867,10 @@
     renderBrand();
     paintNet();
     bind();
+
+    // 先知道自己在哪张网里，后面挑内网地址要用
+    fetchMyIp().then(function () { render(); });
+
     loadState().then(function (ok) {
       if (ok) refreshNet();
     });

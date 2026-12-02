@@ -39,6 +39,11 @@ contextBridge.exposeInMainWorld('desktopAPI', {
     return ipcRenderer.invoke('portal:pick-app');
   },
 
+  // 运行时换窗口 / 托盘图标（服务端改了 logo 就跟着变）
+  setIcon(src) {
+    return ipcRenderer.invoke('portal:set-icon', String(src || ''));
+  },
+
   iconsFor(list) {
     return ipcRenderer.invoke('portal:icons', Array.isArray(list) ? list : []);
   },
