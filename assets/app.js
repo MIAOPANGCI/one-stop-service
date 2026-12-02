@@ -1368,7 +1368,7 @@
           '<i class="sc-ico">' + ico + '</i>' +
           '<span class="sc-name">' + esc(it.name) + '</span>' +
         '</button>' +
-        (sorting ? '<button class="sc-more" type="button" data-act="rename" title="重命名或删除">✎</button>' : '') +
+        (sorting && authUser ? '<button class="sc-more" type="button" data-act="rename" title="重命名或删除">✎</button>' : '') +
       '</div>';
     }).join('');
 
@@ -1670,9 +1670,9 @@
 
     $('#pickCount').textContent = parts.length
       ? '已选 ' + parts.join(' · ')
-      : (canSvc ? '拖动可调整顺序' : '拖动可调整顺序');
+      : (canSvc ? '拖动可调整顺序' : '可以拖快捷方式调顺序，也可以添加程序');
 
-    $('#pickDelBtn').hidden = !(canSvc || (DESKTOP && (state.shortcuts || []).length));
+    $('#pickDelBtn').hidden = !canSvc;
     $('#pickAllBtn').hidden = !canSvc;
     $('#pickAddBtn').hidden = !canSvc;
     $('#pickAddScBtn').hidden = !DESKTOP;
