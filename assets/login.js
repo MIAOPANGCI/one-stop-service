@@ -59,10 +59,12 @@
       $('#authName').textContent = s.company || '企业信息中心';
       $('#authSlogan').textContent = s.slogan || '';
       var logoEl = $('#authLogo');
-      if (s.logoImage) {
+      var logoSrc = s.logoImage || 'assets/default-logo.png';
+
+      if (logoSrc) {
         logoEl.className = 'auth-logo has-img';
-        logoEl.innerHTML = '<img src="' + String(s.logoImage).replace(/"/g, '&quot;') + '" alt="">';
-        fitAuthLogo(logoEl, s.logoImage);
+        logoEl.innerHTML = '<img src="' + String(logoSrc).replace(/"/g, '&quot;') + '" alt="">';
+        fitAuthLogo(logoEl, logoSrc);
       } else {
         var lg = s.logo || (s.company || '企').slice(0, 1);
         logoEl.className = 'auth-logo' + (lg.length > 1 ? ' two' : '');
@@ -71,7 +73,7 @@
       document.title = '登录 · ' + (s.company || '企业信息中心');
 
       if (window.setFavicon) {
-        window.setFavicon({ image: s.logoImage, text: s.logo, company: s.company, color: s.brandColor });
+        window.setFavicon({ image: s.logoImage || 'assets/default-logo.png', text: s.logo, company: s.company, color: s.brandColor });
       }
       $('#authFoot').textContent = '© ' + new Date().getFullYear() + ' ' + (s.company || '');
 

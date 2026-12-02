@@ -92,6 +92,12 @@ process.on('unhandledRejection', (e) => {
 
 /* ---------------- 路径 ---------------- */
 
+/* 没上传任何 logo / 客户端图标时用的内置图标（猫咪） */
+function defaultIconPath() {
+  const p = path.join(__dirname, 'build', 'default-icon.png');
+  return fs.existsSync(p) ? p : '';
+}
+
 function iconPath() {
   const p = path.join(__dirname, 'build', 'icon.png');
   return fs.existsSync(p) ? p : undefined;
@@ -336,7 +342,8 @@ function showMain() {
 function ensureTray() {
   if (tray) return tray;
 
-  const ico = iconPath();
+  // 没自定义图标时，托盘用内置那只猫
+  const ico = (prefs.iconCustom ? iconPath() : (defaultIconPath() || iconPath()));
   if (!ico) return null;
 
   let img = nativeImage.createFromPath(ico);
@@ -1370,7 +1377,11 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
   try {
     let img = null;
 
-    if (/^data:image\//i.test(raw)) {
+    if (raw === 'app:default') {
+      const def = defaultIconPath();
+      if (!def) return { ok: false, error: '没有内置图标' };
+      img = nativeImage.createFromPath(def);
+    } else if (/^data:image\//i.test(raw)) {
       img = nativeImage.createFromDataURL(raw);
     } else if (/^https?:\/\//i.test(raw)) {
       const buf = await fetchBuffer(raw);
@@ -1394,7 +1405,11 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
     // 快捷方式也跟着换：把图写成 ico，指过去
     try {
       const ico = path.join(app.getPath('userData'), 'shortcut-icon.ico');
-      if (writeIco(img, ico)) syncShortcutIcons(ico, { create: false });
+      if (writeIco(img, ico)) {
+        prefs.iconCustom = true;
+        savePrefs();
+        syncShortcutIcons(ico, { create: false });
+      }
     } catch (e) {}
 
     return { ok: true };
@@ -2271,6 +2286,23 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setUserAgent(
       session.defaultSession.getUserAgent() + ' CorpPortalDesktop/' + app.getVersion()
     );
+
+    // 没上传过图标：窗口、托盘、快捷方式都用内置的
+    if (!prefs.iconCustom) {
+      const def = defaultIconPath();
+
+      if (def) {
+        try {
+          const img = nativeImage.createFromPath(def);
+          if (!img.isEmpty()) {
+            if (win && !win.isDestroyed()) win.setIcon(img);
+
+            const ico = path.join(app.getPath('userData'), 'shortcut-icon.ico');
+            if (writeIco(img, ico)) syncShortcutIcons(ico, { create: true });
+          }
+        } catch (e) { logStart('default icon failed: ' + e.message); }
+      }
+    }
 
     // 装完/升级后，桌面上已有的快捷方式图标也跟上（图标取自 exe）
     if (app.isPackaged) {

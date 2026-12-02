@@ -1,6 +1,6 @@
 {
   "name": "portal-desktop",
-  "version": "1.6.20",
+  "version": "1.6.22",
   "private": true,
   "description": "企业信息中心 · 桌面客户端",
   "main": "main.js",
@@ -28,6 +28,7 @@
       "guest-preload.js",
       "dl-tip-preload.js",
       "build/icon.png",
+      "build/default-icon.png",
       "package.json"
     ],
     "win": {

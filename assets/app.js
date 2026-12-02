@@ -174,10 +174,12 @@
   function syncAppIcon() {
     if (!DESKTOP || !window.desktopAPI || !window.desktopAPI.setIcon) return;
 
-    var src = (state.settings && (state.settings.appIcon || state.settings.logoImage)) || '';
-    if (!src) return;
+    var raw = (state.settings && (state.settings.appIcon || state.settings.logoImage)) || '';
+    var src = raw ? null : 'app:default';
 
-    try { src = new URL(src, location.origin).href; } catch (e) { return; }
+    if (raw) {
+      try { src = new URL(raw, location.origin).href; } catch (e) { return; }
+    }
     if (src === lastIconSrc) return;
 
     lastIconSrc = src;
@@ -415,16 +417,16 @@
   }
 
   function pickUrl(link) {
-    // 网段命中优先：不同网段内网地址不一样的服务靠这个
-    var netHit = lanByNet(link);
-    if (netHit && netHit.url) return { url: netHit.url, net: 'lan' };
-
     var lan = (link.urlLan || '').trim();
     var wan = (link.urlWan || '').trim();
     var mode = state.settings.netMode;
     var preferLan = mode === 'lan' ? true : mode === 'wan' ? false : currentNet === 'lan';
 
     if (preferLan) {
+      // 只有走内网时才看网段：外网状态下没必要探本机在哪个网段
+      var netHit = lanByNet(link);
+      if (netHit && netHit.url) return { url: netHit.url, net: 'lan' };
+
       if (lan) return { url: lan, net: 'lan' };
       if (wan) return { url: wan, net: 'wan' };
     } else {
@@ -837,6 +839,9 @@
   }
 
   /* ---------------- 渲染：品牌与首屏 ---------------- */
+  /* 没上传 logo 时用它（内置的默认标识） */
+  var DEFAULT_LOGO = 'assets/default-logo.png';
+
   function renderBrand() {
     var s = state.settings;
     var brand = /^#[0-9a-fA-F]{6}$/.test(s.brandColor || '') ? s.brandColor : '#2fa795';
@@ -845,11 +850,13 @@
     $('#navName').textContent = s.company || '企业信息中心';
 
     var logoEl = $('#navLogo');
-    if (s.logoImage) {
+    var logoSrc = s.logoImage || DEFAULT_LOGO;
+
+    if (logoSrc) {
       logoEl.className = 'nav-logo has-img';
-      logoEl.innerHTML = '<img src="' + esc(s.logoImage) + '" alt="">';
-      fitLogoBox(logoEl, s.logoImage, 46, 2.6);
-      if (window.probeLogo) window.probeLogo(s.logoImage, function (info) { window.paintLogo(logoEl, info, s.logoImage); });
+      logoEl.innerHTML = '<img src="' + esc(logoSrc) + '" alt="">';
+      fitLogoBox(logoEl, logoSrc, 46, 2.6);
+      if (window.probeLogo) window.probeLogo(logoSrc, function (info) { window.paintLogo(logoEl, info, logoSrc); });
     } else {
       var lg = s.logo || (s.company || '企').slice(0, 1);
       logoEl.className = 'nav-logo' + (lg.length > 1 ? ' two' : '');
@@ -865,7 +872,7 @@
     document.title = (s.company || '企业信息中心');
 
     if (window.setFavicon) {
-      window.setFavicon({ image: s.logoImage, text: s.logo, company: s.company, color: brand });
+      window.setFavicon({ image: s.logoImage || DEFAULT_LOGO, text: s.logo, company: s.company, color: brand });
     }
 
     applyHeroBackground();
