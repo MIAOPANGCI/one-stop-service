@@ -1,6 +1,6 @@
 {
   "name": "portal-desktop",
-  "version": "1.6.37",
+  "version": "1.6.38",
   "private": true,
   "description": "企业信息中心 · 桌面客户端",
   "main": "main.js",

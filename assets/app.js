@@ -1368,7 +1368,7 @@
           '<i class="sc-ico">' + ico + '</i>' +
           '<span class="sc-name">' + esc(it.name) + '</span>' +
         '</button>' +
-        (sorting && authUser ? '<button class="sc-more" type="button" data-act="rename" title="重命名或删除">✎</button>' : '') +
+        (sorting ? '<button class="sc-more" type="button" data-act="rename" title="重命名或删除">✎</button>' : '') +
       '</div>';
     }).join('');
 
