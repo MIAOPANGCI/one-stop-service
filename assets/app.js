@@ -187,6 +187,28 @@
     window.desktopAPI.setIcon(src).catch(function () {});
   }
 
+  /* ---------------- 游客的快捷方式（存本机） ---------------- */
+  var GUEST_SC_KEY = 'cp.guestShortcuts';
+
+  function guestScRead() {
+    try {
+      var raw = localStorage.getItem(GUEST_SC_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function guestScWrite(list) {
+    try { localStorage.setItem(GUEST_SC_KEY, JSON.stringify(list || [])); } catch (e) {}
+    state.shortcuts = list || [];
+  }
+
+  function guestScId() {
+    return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
   function applyPayload(data) {
     if (data && data.state) {
       state.settings = Object.assign({}, state.settings, data.state.settings || {});
@@ -198,6 +220,9 @@
     if (data && data.user !== undefined) authUser = data.user;
     if (data && data.perms) perms = data.perms;
     if (data && data.state && Array.isArray(data.state.shortcuts)) state.shortcuts = data.state.shortcuts;
+
+    // 游客没有服务端存储，快捷方式放本机
+    if (data && data.state && !data.user) state.shortcuts = guestScRead();
     if (data && data.roles) roles = data.roles;
     online = true;
     paintOffline(null);
@@ -769,7 +794,7 @@
       groups[cat].push(l);
     });
 
-    var scHit = DESKTOP && authUser && (state.shortcuts || []).some(function (it) {
+    var scHit = DESKTOP && (state.shortcuts || []).some(function (it) {
       if (!kw) return true;
       return hitText(it.name, kw, pyKeys(it.name));
     });
@@ -802,7 +827,7 @@
     }).join('');
 
     // 本机快捷方式也放进来，选一下就能直接开程序
-    if (DESKTOP && authUser && (state.shortcuts || []).length) {
+    if (DESKTOP && (state.shortcuts || []).length) {
       var scs = state.shortcuts.filter(function (it) {
         if (!kw) return true;
         return hitText(it.name, kw, pyKeys(it.name));
@@ -1477,6 +1502,15 @@
           return;
         }
 
+        if (!authUser) {
+          var g = guestScRead();
+          g.push({ id: guestScId(), name: list[i].name, path: list[i].path, icon: list[i].icon || '' });
+          guestScWrite(g);
+          done++;
+          next(i + 1);
+          return;
+        }
+
         api('POST', '/api/me/shortcuts', {
           name: list[i].name,
           path: list[i].path,
@@ -1517,6 +1551,18 @@
     var name = ($('#sc-name').value || '').trim();
     if (!name) { toast('名称不能为空'); return; }
 
+    if (!authUser) {
+      var gl = guestScRead().map(function (x) {
+        return x.id === editingShortcut.id ? Object.assign({}, x, { name: name }) : x;
+      });
+
+      guestScWrite(gl);
+      closeModal($('#scModal'));
+      render();
+      toast('已保存（存在本机）');
+      return;
+    }
+
     api('PUT', '/api/me/shortcuts/' + encodeURIComponent(editingShortcut.id), { name: name })
       .then(function (d) {
         state.shortcuts = d.shortcuts || [];
@@ -1535,6 +1581,13 @@
       danger: true
     }).then(function (yes) {
       if (!yes) return;
+      if (!authUser) {
+        guestScWrite(guestScRead().filter(function (x) { return x.id !== it.id; }));
+        render();
+        toast('已删除');
+        return;
+      }
+
       api('DELETE', '/api/me/shortcuts/' + encodeURIComponent(it.id))
         .then(function (d) {
           state.shortcuts = d.shortcuts || [];
@@ -3495,7 +3548,8 @@
     }, true);
 
     $('#pickAddScBtn').addEventListener('click', addShortcut);
-    $('#openLogsBtn').addEventListener('click', function () {
+    var openLogsEl = $('#openLogsBtn');
+    if (openLogsEl) openLogsEl.addEventListener('click', function () {
       if (!window.desktopAPI || !window.desktopAPI.openLogs) {
         toast('这个按钮只在桌面客户端里有用');
         return;
@@ -3507,11 +3561,18 @@
       }).catch(function () { toast('打不开目录'); });
     });
 
-    $('#fixIconBtn').addEventListener('click', function () {
+    var fixIconEl = $('#fixIconBtn');
+    if (fixIconEl) fixIconEl.addEventListener('click', function () {
       if (!window.desktopAPI || !window.desktopAPI.fixShortcuts) {
         toast('这个按钮只在桌面客户端里有用');
         return;
       }
+
+      // 先给个反馈，别让人以为没点着
+      toast('正在同步快捷方式图标…');
+
+      // 先给个反馈，别让人以为没点着
+      toast('正在同步快捷方式图标…');
 
       window.desktopAPI.fixShortcuts().then(function (r) {
         if (!r || !r.ok) { toast((r && r.error) || '同步失败'); return; }
@@ -3576,7 +3637,7 @@
     $('#pickAllBtn').addEventListener('click', function () {
       // 全选 / 全不选：服务和程序一起
       var all = canManageLinks() ? filtered() : [];
-      var scs = DESKTOP && authUser ? (state.shortcuts || []) : [];
+      var scs = DESKTOP ? (state.shortcuts || []) : [];
 
       var everySvc = all.length > 0 && all.every(function (l) { return pickedLinks[l.id]; });
       var everySc = scs.length > 0 && scs.every(function (it) { return pickedSc[it.id]; });

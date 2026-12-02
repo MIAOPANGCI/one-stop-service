@@ -1302,9 +1302,40 @@ function shortcutIconFile() {
   return process.execPath;
 }
 
+/* 图标文件内容变了就换个文件名：
+   Explorer 按路径缓存图标，同名文件改了内容它经常不认（属性里能看到新的，
+   桌面上还是旧的）。路径一变，缓存自然失效。 */
+function versionedIco(icoPath) {
+  try {
+    if (!/\.ico$/i.test(icoPath)) return icoPath;
+
+    const buf = fs.readFileSync(icoPath);
+    const hash = require('crypto').createHash('md5').update(buf).digest('hex').slice(0, 8);
+    const dir = path.dirname(icoPath);
+    const base = path.basename(icoPath, '.ico');
+    const out = path.join(dir, base + '-' + hash + '.ico');
+
+    if (!fs.existsSync(out)) fs.writeFileSync(out, buf);
+
+    // 同前缀的旧版本留最近两个，其余清掉
+    const olds = fs.readdirSync(dir)
+      .filter(function (n) { return n.indexOf(base + '-') === 0 && /\.ico$/i.test(n); })
+      .map(function (n) { return path.join(dir, n); })
+      .filter(function (p) { return p !== out; });
+
+    olds.slice(0, Math.max(0, olds.length - 1)).forEach(function (p) {
+      try { fs.unlinkSync(p); } catch (e) {}
+    });
+
+    return out;
+  } catch (e) {
+    return icoPath;
+  }
+}
+
 /* 同步快捷方式图标；桌面一个都没有时顺手建一个（只在打包版做） */
 function syncShortcutIcons(iconFile, opts) {
-  const icon = iconFile || shortcutIconFile();
+  const icon = versionedIco(iconFile || shortcutIconFile());
   const options = opts || {};
 
   let updated = 0;
@@ -1338,7 +1369,11 @@ function syncShortcutIcons(iconFile, opts) {
   // 资源管理器图标缓存，戳一下让它重读
   if (updated || created) {
     try {
-      require('child_process').spawn('ie4uinit.exe', ['-show'], { detached: true, stdio: 'ignore' }).unref();
+      const cp = require('child_process');
+      cp.spawn('ie4uinit.exe', ['-show'], { detached: true, stdio: 'ignore' }).unref();
+
+      // 新版 Windows 上这条才真正清缓存，失败就算了
+      try { cp.spawn('ie4uinit.exe', ['-ClearIconCache'], { detached: true, stdio: 'ignore' }).unref(); } catch (e) {}
     } catch (e) {}
   }
 
