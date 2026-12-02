@@ -298,6 +298,24 @@
                                     </div>
                                   </div>
 
+                                  <div class="field">
+                                    <span>客户端图标 <em class="tag-soft">桌面端</em></span>
+                                    <div class="upl">
+                                      <div class="upl-box" id="appIconBox">
+                                        <span class="upl-text" id="appIconText">企</span>
+                                        <img id="appIconImg" alt="" hidden>
+                                      </div>
+                                      <div class="upl-side">
+                                        <div class="upl-btns">
+                                          <button class="btn-line sm" id="appIconUploadBtn" type="button">上传图片</button>
+                                          <button class="btn-line sm" id="appIconClearBtn" type="button" hidden>移除</button>
+                                          <input id="appIconFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                                        </div>
+                                        <small class="hint">窗口、任务栏、托盘、桌面快捷方式用这张；留空则沿用上面的 Logo</small>
+                                      </div>
+                                    </div>
+                                  </div>
+
                                   <div class="row2">
                                     <label class="field">
                                       <span>Logo 文字</span>
@@ -537,27 +555,9 @@
                                   </div>
 
                                   <div class="field">
-                                    <span>客户端图标</span>
-                                    <div class="upl">
-                                      <div class="upl-box" id="appIconBox">
-                                        <span class="upl-text" id="appIconText">企</span>
-                                        <img id="appIconImg" alt="" hidden>
-                                      </div>
-                                      <div class="upl-side">
-                                        <div class="upl-btns">
-                                          <button class="btn-line sm" id="appIconUploadBtn" type="button">上传图片</button>
-                                          <button class="btn-line sm" id="appIconClearBtn" type="button" hidden>移除</button>
-                                          <input id="appIconFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-                                        </div>
-                                        <small class="hint">用在窗口、任务栏、托盘和桌面快捷方式；留空则沿用上面的 Logo。建议方形，≥256</small>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div class="field">
                                     <span>桌面快捷方式</span>
                                     <div class="server-row">
-                                      <input id="s-scName" type="text" readonly value="图标跟随服务端 logo">
+                                      <input id="s-scName" type="text" readonly value="跟随上面的客户端图标">
                                       <button class="btn-line sm" id="fixIconBtn" type="button">同步图标</button>
                                     </div>
                                     <small class="hint">把桌面、开始菜单、任务栏固定项里指向本程序的快捷方式，图标统一换成当前 logo。换好若还显示旧图，是 Windows 图标缓存，刷新桌面即可。</small>
