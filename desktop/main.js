@@ -99,6 +99,18 @@ function defaultIconPath() {
 }
 
 /* 托盘用多尺寸 ico，缩放/高 DPI 下比 16px 位图清楚 */
+/* 上传的客户端图标会被写成这个 ico，托盘/快捷方式都用它 */
+function customIconPath() {
+  const p = path.join(app.getPath('userData'), 'shortcut-icon.ico');
+  return fs.existsSync(p) ? p : '';
+}
+
+/* 同一张图的 png 版，给「关于」窗那种 <img> 场景用 */
+function customIconPng() {
+  const p = path.join(app.getPath('userData'), 'shortcut-icon.png');
+  return fs.existsSync(p) ? p : '';
+}
+
 function defaultTrayIconPath() {
   const ico = path.join(__dirname, 'build', 'tray.ico');
   if (fs.existsSync(ico)) return ico;
@@ -349,9 +361,10 @@ function showMain() {
 function ensureTray() {
   if (tray) return tray;
 
-  // 没自定义图标时，托盘用内置那只猫（ico 自带多尺寸，别再强行缩到 16）
-  const useDefault = !prefs.iconCustom;
-  const ico = useDefault ? (defaultTrayIconPath() || iconPath()) : iconPath();
+  // 自定义过就用上传的那张（已经存成 ico），否则用内置的猫
+  const custom = prefs.iconCustom ? customIconPath() : '';
+  const useDefault = !custom;
+  const ico = custom || defaultTrayIconPath() || iconPath();
   if (!ico) return null;
 
   let img = nativeImage.createFromPath(ico);
@@ -604,9 +617,9 @@ function showAbout() {
   // 没上传过客户端图标时用内置那只猫，和托盘保持一致
   let logoSrc = '';
   try {
-    const icoFile = prefs.iconCustom
-      ? path.join(__dirname, 'build', 'icon.png')
-      : (defaultIconPath() || path.join(__dirname, 'build', 'icon.png'));
+    const icoFile = (prefs.iconCustom && (customIconPng() || customIconPath()))
+      || defaultIconPath()
+      || path.join(__dirname, 'build', 'icon.png');
 
     logoSrc = 'data:image/png;base64,' + fs.readFileSync(icoFile).toString('base64');
   } catch (e) {}
@@ -1430,6 +1443,11 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
     try {
       const ico = path.join(app.getPath('userData'), 'shortcut-icon.ico');
       const isDefault = raw === 'app:default';
+
+      try {
+        fs.writeFileSync(path.join(app.getPath('userData'), 'shortcut-icon.png'),
+          img.resize({ width: 256, height: 256, quality: 'best' }).toPNG());
+      } catch (e) {}
 
       if (writeIco(img, ico)) {
         // 内置图标不算「自定义」，重启后还要按默认来
@@ -2313,6 +2331,18 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setUserAgent(
       session.defaultSession.getUserAgent() + ' CorpPortalDesktop/' + app.getVersion()
     );
+
+    // 上传过客户端图标：重启后窗口图标要接着用那张
+    if (prefs.iconCustom) {
+      const c = customIconPath();
+
+      if (c) {
+        try {
+          const img = nativeImage.createFromPath(c);
+          if (!img.isEmpty() && win && !win.isDestroyed()) win.setIcon(img);
+        } catch (e) {}
+      }
+    }
 
     // 没上传过图标：窗口、托盘、快捷方式都用内置的
     if (!prefs.iconCustom) {
