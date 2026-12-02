@@ -1,5 +1,5 @@
 /* ===========================================================
-   企业服务大厅  —  前端逻辑
+   企业信息中心  —  前端逻辑
    数据由服务端 /api/* 提供，全公司共享同一份。
    浏览器本地只保存「管理口令」，不存业务数据。
    =========================================================== */
@@ -54,7 +54,7 @@
   /* ---------------- 状态 ---------------- */
   var state = {
     settings: {
-      company: '企业服务大厅', companyEn: 'CORP · SERVICE PORTAL', slogan: '一站式内部服务平台',
+      company: '企业信息中心', companyEn: 'CORP · SERVICE PORTAL', slogan: '一站式内部服务平台',
       logo: '企', brandColor: '#2fa795', heroImage: '', heroFoot: '我们为你准备了丰富的内部服务',
       netMode: 'auto', probeUrls: [], openInNewTab: true, openMode: 'new',
       fontFamily: '', inkLight: '', inkDark: '',
@@ -79,6 +79,7 @@
   var formColor = PALETTE[0];
   var formBrand = BRAND_THEMES[0].color;
   var formLogoImage = '';
+  var formAppIcon = '';   // 客户端图标，和页面 logo 分开
   var formGlow = '';
   var formTabPop = 'allow';
   var formInkLight = '';
@@ -173,7 +174,7 @@
   function syncAppIcon() {
     if (!DESKTOP || !window.desktopAPI || !window.desktopAPI.setIcon) return;
 
-    var src = (state.settings && state.settings.logoImage) || '';
+    var src = (state.settings && (state.settings.appIcon || state.settings.logoImage)) || '';
     if (!src) return;
 
     try { src = new URL(src, location.origin).href; } catch (e) { return; }
@@ -841,7 +842,7 @@
     var brand = /^#[0-9a-fA-F]{6}$/.test(s.brandColor || '') ? s.brandColor : '#2fa795';
     applyBrand(brand);
 
-    $('#navName').textContent = s.company || '企业服务大厅';
+    $('#navName').textContent = s.company || '企业信息中心';
 
     var logoEl = $('#navLogo');
     if (s.logoImage) {
@@ -857,11 +858,11 @@
       logoEl.classList.remove('is-alpha', 'tone-dark', 'tone-light');
     }
 
-    $('#heroTitle').textContent = s.company || '企业服务大厅';
+    $('#heroTitle').textContent = s.company || '企业信息中心';
     $('#heroEn').textContent = s.companyEn || '';
     $('#heroSlogan').textContent = s.slogan || '';
     $('#heroFoot').textContent = s.heroFoot || '我们为你准备了丰富的内部服务';
-    document.title = (s.company || '企业服务大厅');
+    document.title = (s.company || '企业信息中心');
 
     if (window.setFavicon) {
       window.setFavicon({ image: s.logoImage, text: s.logo, company: s.company, color: brand });
@@ -2074,6 +2075,25 @@
       });
   }
 
+  function paintAppIconPreview() {
+    var img = $('#appIconImg');
+    var txt = $('#appIconText');
+
+    if (!img) return;
+
+    if (formAppIcon) {
+      img.src = formAppIcon;
+      img.hidden = false;
+      txt.hidden = true;
+      $('#appIconClearBtn').hidden = false;
+    } else {
+      img.hidden = true;
+      img.removeAttribute('src');
+      txt.hidden = false;
+      $('#appIconClearBtn').hidden = true;
+    }
+  }
+
   function paintLogoPreview() {
     var img = $('#logoImg');
     var txt = $('#logoText');
@@ -2169,6 +2189,8 @@
     $('#wallDark').hidden = true;
 
     formLogoImage = s.logoImage || '';
+    formAppIcon = s.appIcon || '';
+    paintAppIconPreview();
     formHeroImage = s.heroImage || '';
     formHeroDark = s.heroImageDark || '';
     paintLogoPreview();
@@ -2530,13 +2552,14 @@
 
   function saveSettings() {
     var payload = {
-      company: $('#s-company').value.trim() || '企业服务大厅',
+      company: $('#s-company').value.trim() || '企业信息中心',
       companyEn: $('#s-companyEn').value.trim(),
       slogan: $('#s-slogan').value.trim(),
       heroFoot: $('#s-heroFoot').value.trim(),
       heroImage: formHeroImage,
       heroImageDark: formHeroDark,
       logoImage: formLogoImage,
+      appIcon: formAppIcon,
       logo: $('#s-logo').value.trim().slice(0, 2),
       brandColor: formBrand,
       netMode: $('#s-mode').value,
@@ -3180,6 +3203,20 @@
       }).catch(function (e) { if (e.message) toast(e.message); });
     });
 
+    $('#appIconUploadBtn').addEventListener('click', function () { $('#appIconFile').click(); });
+    $('#appIconClearBtn').addEventListener('click', function () {
+      formAppIcon = '';
+      paintAppIconPreview();
+    });
+
+    onPickFile('#appIconFile', function (f) {
+      uploadImage(f).then(function (url) {
+        formAppIcon = url;
+        paintAppIconPreview();
+        toast('客户端图标已上传，点保存后生效');
+      }).catch(function (e) { if (e.message) toast(e.message); });
+    });
+
     $('#logoUploadBtn').addEventListener('click', function () { $('#logoFile').click(); });
     $('#heroUploadBtn').addEventListener('click', function () { $('#heroFile').click(); });
 
@@ -3450,6 +3487,23 @@
     }, true);
 
     $('#pickAddScBtn').addEventListener('click', addShortcut);
+    $('#fixIconBtn').addEventListener('click', function () {
+      if (!window.desktopAPI || !window.desktopAPI.fixShortcuts) {
+        toast('这个按钮只在桌面客户端里有用');
+        return;
+      }
+
+      window.desktopAPI.fixShortcuts().then(function (r) {
+        if (!r || !r.ok) { toast((r && r.error) || '同步失败'); return; }
+
+        var msg = [];
+        if (r.updated) msg.push('更新了 ' + r.updated + ' 个快捷方式');
+        if (r.created) msg.push('新建了桌面快捷方式');
+
+        toast(msg.length ? msg.join('，') : '没找到指向本程序的快捷方式');
+      }).catch(function () { toast('同步失败'); });
+    });
+
     $('#lanNetAdd').addEventListener('click', function () {
       var box = $('#lanRows');
       if (box.querySelector('.lan-empty')) box.innerHTML = '';

@@ -56,7 +56,7 @@
     .then(function (d) {
       if (!d || !d.site) return;
       var s = d.site;
-      $('#authName').textContent = s.company || '企业服务大厅';
+      $('#authName').textContent = s.company || '企业信息中心';
       $('#authSlogan').textContent = s.slogan || '';
       var logoEl = $('#authLogo');
       if (s.logoImage) {
@@ -68,7 +68,7 @@
         logoEl.className = 'auth-logo' + (lg.length > 1 ? ' two' : '');
         logoEl.textContent = lg;
       }
-      document.title = '登录 · ' + (s.company || '企业服务大厅');
+      document.title = '登录 · ' + (s.company || '企业信息中心');
 
       if (window.setFavicon) {
         window.setFavicon({ image: s.logoImage, text: s.logo, company: s.company, color: s.brandColor });

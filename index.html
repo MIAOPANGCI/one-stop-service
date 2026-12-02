@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>企业服务大厅</title>
+<title>企业信息中心</title>
 <script>(function(){var m=null,t=null;try{m=localStorage.getItem('cp-theme');}catch(e){}if(m!=='light'&&m!=='dark'&&m!=='system'){m='system';}t=(m==='light'||m==='dark')?m:((window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');var d=document.documentElement;d.setAttribute('data-theme',t);d.setAttribute('data-theme-mode',m);})();</script>
 <link rel="stylesheet" href="assets/style.css">
 </head>
@@ -14,7 +14,7 @@
   <div class="nav-left">
     <a class="nav-brand" href="#top" id="homeBtn">
       <span class="nav-logo" id="navLogo">企</span>
-      <span class="nav-name" id="navName">企业服务大厅</span>
+      <span class="nav-name" id="navName">企业信息中心</span>
     </a>
 
     <div class="nav-left-tools">
@@ -91,7 +91,7 @@
   <div class="hero-veil"></div>
 
   <div class="hero-inner">
-    <h1 id="heroTitle">企业服务大厅</h1>
+    <h1 id="heroTitle">企业信息中心</h1>
     <p class="hero-en" id="heroEn">CORP · SERVICE PORTAL</p>
     <p class="hero-slogan" id="heroSlogan">一站式内部服务平台</p>
     <a class="hero-btn" href="#services" id="enterBtn">进入门户 <em>Enter</em></a>
@@ -534,6 +534,33 @@
                                       <span>关闭时提示，让我每次自己选</span>
                                     </label>
                                     <small class="hint">收进托盘后服务不中断，双击托盘图标或再点一次桌面快捷方式就能回来。右键托盘图标有「退出」。</small>
+                                  </div>
+
+                                  <div class="field">
+                                    <span>客户端图标</span>
+                                    <div class="upl">
+                                      <div class="upl-box" id="appIconBox">
+                                        <span class="upl-text" id="appIconText">企</span>
+                                        <img id="appIconImg" alt="" hidden>
+                                      </div>
+                                      <div class="upl-side">
+                                        <div class="upl-btns">
+                                          <button class="btn-line sm" id="appIconUploadBtn" type="button">上传图片</button>
+                                          <button class="btn-line sm" id="appIconClearBtn" type="button" hidden>移除</button>
+                                          <input id="appIconFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                                        </div>
+                                        <small class="hint">用在窗口、任务栏、托盘和桌面快捷方式；留空则沿用上面的 Logo。建议方形，≥256</small>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div class="field">
+                                    <span>桌面快捷方式</span>
+                                    <div class="server-row">
+                                      <input id="s-scName" type="text" readonly value="图标跟随服务端 logo">
+                                      <button class="btn-line sm" id="fixIconBtn" type="button">同步图标</button>
+                                    </div>
+                                    <small class="hint">把桌面、开始菜单、任务栏固定项里指向本程序的快捷方式，图标统一换成当前 logo。换好若还显示旧图，是 Windows 图标缓存，刷新桌面即可。</small>
                                   </div>
 
                                   <div class="field">

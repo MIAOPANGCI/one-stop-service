@@ -39,6 +39,11 @@ contextBridge.exposeInMainWorld('desktopAPI', {
     return ipcRenderer.invoke('portal:pick-app');
   },
 
+  // 手动同步一次桌面快捷方式图标
+  fixShortcuts() {
+    return ipcRenderer.invoke('portal:fix-shortcuts');
+  },
+
   // 运行时换窗口 / 托盘图标（服务端改了 logo 就跟着变）
   setIcon(src) {
     return ipcRenderer.invoke('portal:set-icon', String(src || ''));

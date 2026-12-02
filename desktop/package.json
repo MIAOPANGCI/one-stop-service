@@ -1,8 +1,8 @@
 {
   "name": "portal-desktop",
-  "version": "1.6.17",
+  "version": "1.6.19",
   "private": true,
-  "description": "企业服务大厅 · 桌面客户端",
+  "description": "企业信息中心 · 桌面客户端",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "cn.szwl.portal",
-    "productName": "企业服务大厅",
+    "productName": "企业信息中心",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -52,7 +52,7 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "企业服务大厅",
+      "shortcutName": "企业信息中心",
       "artifactName": "portal-setup-${version}.exe"
     },
     "portable": {

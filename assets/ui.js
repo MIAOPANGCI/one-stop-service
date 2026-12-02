@@ -263,7 +263,7 @@
     var brand = /^#[0-9a-fA-F]{6}$/.test(opts.color || '') ? opts.color : '#2fa795';
     var lg = String(opts.text || '').trim();
     var company = String(opts.company || '').trim();
-    // 「企」是默认占位（企业服务大厅的首字），用户没真填过，那就用公司名首字
+    // 「企」是默认占位（企业信息中心的首字），用户没真填过，那就用公司名首字
     var raw = (lg && lg !== '企') ? lg : (company || lg || '企');
     var first = Array.from(raw)[0] || '企';
     var image = opts.image || '';

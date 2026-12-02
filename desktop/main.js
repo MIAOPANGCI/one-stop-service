@@ -1,5 +1,5 @@
 /**
- * 企业服务大厅 · Electron 壳
+ * 企业信息中心 · Electron 壳
  *
  * 干三件网页版做不到的事：
  *   1. 用 <webview> 代替 iframe —— 不受 X-Frame-Options / frame-ancestors 限制
@@ -72,6 +72,23 @@ function savePrefs() {
   } catch (e) {}
 }
 
+
+/* ---------------- 启动日志 ---------------- */
+/* 打包后的 GUI 程序看不到控制台，出问题时翻 userData/start.log */
+function logStart(msg) {
+  try {
+    const p = path.join(app.getPath('userData'), 'start.log');
+    fs.appendFileSync(p, new Date().toISOString() + '  ' + msg + '\n');
+  } catch (e) {}
+}
+
+process.on('uncaughtException', (e) => {
+  logStart('uncaughtException: ' + (e && e.stack ? e.stack : e));
+});
+
+process.on('unhandledRejection', (e) => {
+  logStart('unhandledRejection: ' + (e && e.stack ? e.stack : e));
+});
 
 /* ---------------- 路径 ---------------- */
 
@@ -223,7 +240,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 620,
     backgroundColor: '#0e141a',
-    title: '企业服务大厅',
+    title: '企业信息中心',
     icon: iconPath(),
     autoHideMenuBar: prefs.hideMenuBar,
     webPreferences: {
@@ -328,7 +345,7 @@ function ensureTray() {
   try {
     tray = new Tray(img);
 
-    tray.setToolTip('企业服务大厅');
+    tray.setToolTip('企业信息中心');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: '打开主界面', click: () => showMain() },
       { type: 'separator' },
@@ -366,7 +383,7 @@ function hideToTray() {
     savePrefs();
     try {
       tray.displayBalloon({
-        title: '企业服务大厅还在运行',
+        title: '企业信息中心还在运行',
         content: '已经收进托盘，双击图标就能打开；要彻底退出请右键托盘图标。'
       });
     } catch (e) {}
@@ -594,7 +611,7 @@ function showAbout() {
   </style>
   <div class="head">
     ${logo}
-    <h1>企业服务大厅</h1>
+    <h1>企业信息中心</h1>
     <p class="sub">桌面客户端 · v${app.getVersion()}</p>
   </div>
   <table>${rows.map(r => `<tr><td class="k">${r[0]}</td><td class="v">${String(r[1]).replace(/</g, '&lt;')}</td></tr>`).join('')}</table>`;
@@ -1078,7 +1095,7 @@ ipcMain.handle('portal:open-window', (e, url, title) => {
     const w = new BrowserWindow({
       width: 1240,
       height: 840,
-      title: String(title || '') || '企业服务大厅',
+      title: String(title || '') || '企业信息中心',
       icon: iconPath(),
       autoHideMenuBar: true,
       backgroundColor: '#0e141a',
@@ -1172,47 +1189,98 @@ ipcMain.handle('portal:icons', async (e, list) => {
 });
 
 /* ---------------- 桌面 / 开始菜单快捷方式图标 ---------------- */
-function shortcutPaths() {
-  const names = ['企业服务大厅.lnk'];
+/* 不靠名字找：把桌面、开始菜单、公共桌面、任务栏固定区里的 .lnk 都读一遍，
+   谁指向本程序的 exe 就算「我们的快捷方式」。用户改过名字也认得出。 */
+function shortcutFiles() {
   const dirs = [];
 
   try { dirs.push(app.getPath('desktop')); } catch (e) {}
   try { dirs.push(path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')); } catch (e) {}
-  try { dirs.push('C:\\Users\\Public\\Desktop'); } catch (e) {}
+  try { dirs.push('C:////Users////Public////Desktop'); } catch (e) {}
+  try {
+    dirs.push(path.join(app.getPath('appData'), 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar'));
+  } catch (e) {}
 
   const out = [];
 
   dirs.forEach(function (d) {
-    names.forEach(function (n) {
-      const p = path.join(d, n);
-      if (fs.existsSync(p)) out.push(p);
+    let names = [];
+
+    try { names = fs.readdirSync(d); } catch (e) { return; }
+
+    names.filter(function (n) { return /\.lnk$/i.test(n); }).slice(0, 400).forEach(function (n) {
+      out.push(path.join(d, n));
     });
   });
 
   return out;
 }
 
-/* 把图标指到指定文件（exe 或自定义 .ico），目标路径不动 */
-function pointShortcutsTo(iconFile) {
-  if (!iconFile || !fs.existsSync(iconFile)) return 0;
+function isOurShortcut(p) {
+  try {
+    const info = shell.readShortcutLink(p);
+    const t = String(info.target || '').toLowerCase();
+    if (!t) return false;
 
-  let n = 0;
+    if (t === String(process.execPath).toLowerCase()) return true;
 
-  shortcutPaths().forEach(function (p) {
+    return /企业信息中心\.exe$/.test(t) || /portal-(portable-)?[\d.]+\.exe$/.test(t);
+  } catch (e) {
+    return false;
+  }
+}
+
+/* 自定义 logo 生成的 ico，有就用它，否则用 exe 自带的图标 */
+function shortcutIconFile() {
+  try {
+    const p = path.join(app.getPath('userData'), 'shortcut-icon.ico');
+    if (fs.existsSync(p)) return p;
+  } catch (e) {}
+
+  return process.execPath;
+}
+
+/* 同步快捷方式图标；桌面一个都没有时顺手建一个（只在打包版做） */
+function syncShortcutIcons(iconFile, opts) {
+  const icon = iconFile || shortcutIconFile();
+  const options = opts || {};
+
+  let updated = 0;
+  let created = 0;
+
+  shortcutFiles().forEach(function (p) {
+    if (!isOurShortcut(p)) return;
+
     try {
-      shell.writeShortcutLink(p, 'update', { icon: iconFile, iconIndex: 0 });
-      n++;
+      shell.writeShortcutLink(p, 'update', { icon: icon, iconIndex: 0 });
+      updated++;
     } catch (e) {}
   });
 
-  // 资源管理器图标有缓存，戳一下让它重读（失败无所谓）
-  if (n) {
+  if (!updated && options.create && app.isPackaged) {
+    try {
+      const desk = path.join(app.getPath('desktop'), '企业信息中心.lnk');
+
+      if (!fs.existsSync(desk)) {
+        shell.writeShortcutLink(desk, 'create', {
+          target: process.execPath,
+          icon: icon,
+          iconIndex: 0,
+          description: '企业信息中心'
+        });
+        created++;
+      }
+    } catch (e) {}
+  }
+
+  // 资源管理器图标缓存，戳一下让它重读
+  if (updated || created) {
     try {
       require('child_process').spawn('ie4uinit.exe', ['-show'], { detached: true, stdio: 'ignore' }).unref();
     } catch (e) {}
   }
 
-  return n;
+  return { updated: updated, created: created, icon: icon };
 }
 
 /* 原生图 → 多尺寸 .ico，给快捷方式用 */
@@ -1285,6 +1353,16 @@ function fetchBuffer(url, depth) {
   });
 }
 
+/* 手动修一次快捷方式图标（设置里那个按钮） */
+ipcMain.handle('portal:fix-shortcuts', async () => {
+  try {
+    const r = syncShortcutIcons(null, { create: true });
+    return { ok: true, updated: r.updated, created: r.created };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
 /* 运行时换图标：窗口（任务栏）+ 托盘，传 data URL 或 http(s) 地址 */
 ipcMain.handle('portal:set-icon', async (e, src) => {
   const raw = String(src || '');
@@ -1316,7 +1394,7 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
     // 快捷方式也跟着换：把图写成 ico，指过去
     try {
       const ico = path.join(app.getPath('userData'), 'shortcut-icon.ico');
-      if (writeIco(img, ico)) pointShortcutsTo(ico);
+      if (writeIco(img, ico)) syncShortcutIcons(ico, { create: false });
     } catch (e) {}
 
     return { ok: true };
@@ -1528,17 +1606,17 @@ function pickAsset(rel) {
   return chosen;
 }
 
-/* 目录版装到哪：便携版旁边建一个「企业服务大厅」文件夹；
+/* 目录版装到哪：便携版旁边建一个「企业信息中心」文件夹；
    已经在这个文件夹里跑，就更新它自己 */
 function unpackTargetDir() {
-  // 目录版统一装在「企业服务大厅」这个固定名字的文件夹里。
-  // 老版本可能叫「企业服务大厅-1.5.8」这种，更新完会被整个删掉。
+  // 目录版统一装在「企业信息中心」这个固定名字的文件夹里。
+  // 老版本可能叫「企业信息中心-1.5.8」这种，更新完会被整个删掉。
   let base = portableExe() ? path.dirname(portableExe()) : path.dirname(app.getPath('exe'));
 
   // 正跑在 .portal-stage-xxx 里的话，安装目录在它的上一级
   if (path.basename(base).indexOf('.portal-stage-') === 0) base = path.dirname(base);
 
-  return path.join(base, '企业服务大厅');
+  return path.join(base, '企业信息中心');
 }
 
 /* 先解到临时目录，重启进临时目录后再覆盖目标目录：
@@ -1755,7 +1833,7 @@ async function installUnpacked(zipPath, assetName, id) {
     });
     updateLog('解压完成：' + outDir);
 
-    const exe = path.join(outDir, '企业服务大厅.exe');
+    const exe = path.join(outDir, '企业信息中心.exe');
     if (!fs.existsSync(exe)) throw new Error('解压后没找到主程序');
 
     dlFinish(id, 'ok', '正在安装…');
@@ -1789,20 +1867,20 @@ function updateLog(line) {
   } catch (e) {}
 }
 
-/* 更新成功后，把旁边那些「企业服务大厅-x.y.z」的老目录清掉 */
+/* 更新成功后，把旁边那些「企业信息中心-x.y.z」的老目录清掉 */
 function cleanOldVersionDirs(targetDir) {
   const parent = path.dirname(targetDir);
   const self = path.dirname(app.getPath('exe'));
 
   try {
     fs.readdirSync(parent)
-      .filter(function (n) { return /^企业服务大厅-\d/.test(n); })
+      .filter(function (n) { return /^企业信息中心-\d/.test(n); })
       .forEach(function (n) {
         const dir = path.join(parent, n);
         if (path.resolve(dir) === path.resolve(self)) return;
         if (path.resolve(dir) === path.resolve(targetDir)) return;
         try {
-          if (!fs.existsSync(path.join(dir, '企业服务大厅.exe'))) return;
+          if (!fs.existsSync(path.join(dir, '企业信息中心.exe'))) return;
           fs.rmSync(dir, { recursive: true, force: true });
           updateLog('已清掉旧版本目录 ' + dir);
         } catch (e) {
@@ -1816,8 +1894,8 @@ function applyPendingInstall() {
   const pi = prefs.pendingInstall;
   if (!pi || !pi.stage || !pi.target) return false;
 
-  const stageExe = path.join(pi.stage, '企业服务大厅.exe');
-  const targetExe = path.join(pi.target, '企业服务大厅.exe');
+  const stageExe = path.join(pi.stage, '企业信息中心.exe');
+  const targetExe = path.join(pi.target, '企业信息中心.exe');
 
   updateLog('开始安装：stage=' + pi.stage + ' target=' + pi.target);
 
@@ -1903,7 +1981,7 @@ function applyPendingInstall() {
 
   // 老版本所在的文件夹整个删掉（只删真正装过客户端的目录，别误删桌面）
   if (pi.oldDir && path.resolve(pi.oldDir) !== path.resolve(pi.target) &&
-      fs.existsSync(path.join(pi.oldDir, '企业服务大厅.exe'))) {
+      fs.existsSync(path.join(pi.oldDir, '企业信息中心.exe'))) {
     try {
       fs.rmSync(pi.oldDir, { recursive: true, force: true });
       updateLog('已删除老版本目录 ' + pi.oldDir);
@@ -2149,6 +2227,31 @@ function downloadAndInstall(rel) {
   dl(asset.browser_download_url, 3);
 }
 
+/* ---------------- 老数据迁移 ---------------- */
+/* 程序改名后 userData 目录也跟着变（portal-desktop → 企业信息中心），
+   把老的 prefs 搬过来，免得连服务端地址都丢了 */
+function migrateUserData() {
+  try {
+    const appData = app.getPath('appData');
+    const now = app.getPath('userData');
+    const old = path.join(appData, 'portal-desktop');
+
+    if (old === now || !fs.existsSync(old)) return;
+    if (fs.existsSync(path.join(now, 'prefs.json'))) return;
+
+    fs.mkdirSync(now, { recursive: true });
+
+    ['prefs.json'].forEach(function (f) {
+      const src = path.join(old, f);
+      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(now, f));
+    });
+
+    logStart('userData migrated from ' + old);
+  } catch (e) {}
+}
+
+migrateUserData();
+
 /* ---------------- 生命周期 ---------------- */
 
 if (!app.requestSingleInstanceLock()) {
@@ -2159,6 +2262,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => showMain());
 
   app.whenReady().then(async () => {
+    logStart('ready: packaged=' + app.isPackaged + ' exec=' + process.execPath + ' desktop=' + app.getPath('desktop'));
+
     try { app.setAppUserModelId('cn.szwl.portal'); } catch (e) {}
 
     loadPrefs();
@@ -2169,7 +2274,12 @@ if (!app.requestSingleInstanceLock()) {
 
     // 装完/升级后，桌面上已有的快捷方式图标也跟上（图标取自 exe）
     if (app.isPackaged) {
-      try { pointShortcutsTo(process.execPath); } catch (e) {}
+      try {
+      const r = syncShortcutIcons(null, { create: true });
+      logStart('shortcut sync: updated=' + r.updated + ' created=' + r.created + ' icon=' + r.icon);
+    } catch (e) {
+      logStart('shortcut sync failed: ' + e.message);
+    }
     }
 
     hookDownloads();

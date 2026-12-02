@@ -1,5 +1,5 @@
 /* ============================================================
- * 企业服务大厅  —  服务端
+ * 企业信息中心  —  服务端
  * ------------------------------------------------------------
  * 零第三方依赖，只需 Node.js >= 16：
  *     node server.js
@@ -421,6 +421,7 @@ const DEFAULT_SETTINGS = {
   slogan: '一站式内部服务平台',
   logo: '企',
   logoImage: '',
+  appIcon: '',          // 客户端图标（桌面快捷方式/任务栏/托盘），可与页面 logo 不同
   brandColor: '#2fa795',
   heroImage: '',
   heroImageDark: '',
@@ -1580,7 +1581,7 @@ const server = http.createServer(function (req, res) {
 
     if (blocked) {
       const msg = MODE === 'desktop'
-        ? '这个服务端只对桌面客户端开放，请用「企业服务大厅」客户端访问。要同时开放网页版，把启动参数改成 --mode both。'
+        ? '这个服务端只对桌面客户端开放，请用「企业信息中心」客户端访问。要同时开放网页版，把启动参数改成 --mode both。'
         : '这个服务端只给网页版使用，桌面客户端请连接 --mode desktop 或 --mode both 的实例。';
 
       if (pathname.indexOf('/api/') === 0) {
@@ -1661,7 +1662,7 @@ const server = http.createServer(function (req, res) {
       // 只暴露登录页需要的品牌信息，不含任何业务数据
       site: {
         company: s.company, companyEn: s.companyEn, slogan: s.slogan,
-        logo: s.logo, logoImage: s.logoImage, brandColor: s.brandColor,
+        logo: s.logo, logoImage: s.logoImage, appIcon: s.appIcon, brandColor: s.brandColor,
         heroImage: s.heroImage, heroImageDark: s.heroImageDark
       }
     });
@@ -1946,6 +1947,7 @@ const server = http.createServer(function (req, res) {
       if ('logo' in body) s.logo = cleanText(body.logo, 2);
       if ('brandColor' in body) s.brandColor = cleanHexColor(body.brandColor, '#2fa795');
       if ('logoImage' in body) s.logoImage = cleanUrl(body.logoImage);
+      if ('appIcon' in body) s.appIcon = cleanUrl(body.appIcon);
       if ('heroImage' in body) s.heroImage = cleanUrl(body.heroImage);
       if ('heroImageDark' in body) s.heroImageDark = cleanUrl(body.heroImageDark);
       if ('heroFoot' in body) s.heroFoot = cleanText(body.heroFoot, 40);
@@ -2225,6 +2227,7 @@ const server = http.createServer(function (req, res) {
         if (payload.settings.slogan) s.slogan = cleanText(payload.settings.slogan, 30);
         if (payload.settings.logo) s.logo = cleanText(payload.settings.logo, 2);
         if (payload.settings.logoImage) s.logoImage = cleanUrl(payload.settings.logoImage);
+        if (payload.settings.appIcon) s.appIcon = cleanUrl(payload.settings.appIcon);
         if (payload.settings.brandColor) s.brandColor = cleanHexColor(payload.settings.brandColor, '#2fa795');
         if (payload.settings.heroImage) s.heroImage = cleanUrl(payload.settings.heroImage);
         if (payload.settings.heroImageDark) s.heroImageDark = cleanUrl(payload.settings.heroImageDark);
@@ -2809,7 +2812,7 @@ server.listen(PORT, HOST, function () {
   const openHost = exposeAll ? '127.0.0.1' : (localOnly ? 'localhost' : HOST);
 
   console.log('');
-  console.log('  企业服务大厅已启动');
+  console.log('  企业信息中心已启动');
   console.log('  ------------------------------------------');
 
   if (exposeAll || localOnly) {
