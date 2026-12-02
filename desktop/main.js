@@ -1400,6 +1400,12 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
 
     if (!img || img.isEmpty()) return { ok: false, error: '图片解不开' };
 
+    // 用内置图标 = 没自定义过，别让下次启动又拿旧的自定义 ico
+    if (raw === 'app:default') {
+      prefs.iconCustom = false;
+      savePrefs();
+    }
+
     // 太大就缩一下，窗口图标 256 足够
     const size = img.getSize();
     if (size.width > 512 || size.height > 512) img = img.resize({ width: 256, height: 256 });
@@ -1419,8 +1425,11 @@ ipcMain.handle('portal:set-icon', async (e, src) => {
     // 快捷方式也跟着换：把图写成 ico，指过去
     try {
       const ico = path.join(app.getPath('userData'), 'shortcut-icon.ico');
+      const isDefault = raw === 'app:default';
+
       if (writeIco(img, ico)) {
-        prefs.iconCustom = true;
+        // 内置图标不算「自定义」，重启后还要按默认来
+        prefs.iconCustom = !isDefault;
         savePrefs();
         syncShortcutIcons(ico, { create: false });
       }

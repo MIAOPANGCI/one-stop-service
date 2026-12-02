@@ -174,7 +174,8 @@
   function syncAppIcon() {
     if (!DESKTOP || !window.desktopAPI || !window.desktopAPI.setIcon) return;
 
-    var raw = (state.settings && (state.settings.appIcon || state.settings.logoImage)) || '';
+    // 客户端图标只看「客户端图标」这一项，没填就用内置的，不跟页面 logo 混用
+    var raw = (state.settings && state.settings.appIcon) || '';
     var src = raw ? null : 'app:default';
 
     if (raw) {
