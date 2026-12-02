@@ -39,6 +39,11 @@ contextBridge.exposeInMainWorld('desktopAPI', {
     return ipcRenderer.invoke('portal:pick-app');
   },
 
+  // 打开日志目录
+  openLogs() {
+    return ipcRenderer.invoke('portal:open-logs');
+  },
+
   // 手动同步一次桌面快捷方式图标
   fixShortcuts() {
     return ipcRenderer.invoke('portal:fix-shortcuts');

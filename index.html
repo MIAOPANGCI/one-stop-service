@@ -564,6 +564,15 @@
                                   </div>
 
                                   <div class="field">
+                                    <span>排查问题</span>
+                                    <div class="server-row">
+                                      <input id="s-logPath" type="text" readonly value="update.log / start.log">
+                                      <button class="btn-line sm" id="openLogsBtn" type="button">打开日志目录</button>
+                                    </div>
+                                    <small class="hint">更新失败、图标不对时，先点这里拿日志。日志不会上传到任何地方。</small>
+                                  </div>
+
+                                  <div class="field">
                                     <span>更新下载代理</span>
                                     <div class="server-row">
                                       <input id="s-proxy" type="text" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:7897">

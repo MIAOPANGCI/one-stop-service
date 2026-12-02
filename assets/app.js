@@ -3495,6 +3495,18 @@
     }, true);
 
     $('#pickAddScBtn').addEventListener('click', addShortcut);
+    $('#openLogsBtn').addEventListener('click', function () {
+      if (!window.desktopAPI || !window.desktopAPI.openLogs) {
+        toast('这个按钮只在桌面客户端里有用');
+        return;
+      }
+
+      window.desktopAPI.openLogs().then(function (r) {
+        if (!r || !r.ok) { toast((r && r.error) || '打不开目录'); return; }
+        toast('已打开：' + r.dir);
+      }).catch(function () { toast('打不开目录'); });
+    });
+
     $('#fixIconBtn').addEventListener('click', function () {
       if (!window.desktopAPI || !window.desktopAPI.fixShortcuts) {
         toast('这个按钮只在桌面客户端里有用');

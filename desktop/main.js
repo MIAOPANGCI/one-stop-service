@@ -1415,6 +1415,17 @@ function fetchBuffer(url, depth) {
   });
 }
 
+/* 打开日志目录（设置里那个按钮） */
+ipcMain.handle('portal:open-logs', async () => {
+  try {
+    const dir = app.getPath('userData');
+    const err = await shell.openPath(dir);
+    return { ok: !err, dir: dir, error: err || '' };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
 /* 手动修一次快捷方式图标（设置里那个按钮） */
 ipcMain.handle('portal:fix-shortcuts', async () => {
   try {
@@ -2153,7 +2164,19 @@ function downloadAndInstall(rel) {
     if (!proxy) {
       const req = https.get(url, { headers: headers }, onRes);
 
-      req.on('error', (e) => { updateLog('直连失败：' + e.message); dlFail('连不上服务器：' + e.message); });
+      req.on('error', (e) => {
+        updateLog('直连失败（第 ' + (attempt + 1) + ' 次）：' + e.message);
+
+        // 网络抖动、连接被掐断，重试两次再说
+        if (attempt < 2) {
+          attempt++;
+          dlSet(id, 0, '连接中断，重试 ' + attempt + '/2…');
+          setTimeout(() => dl(url, 3), 1500);
+          return;
+        }
+
+        dlFail('连不上服务器：' + e.message);
+      });
       req.setTimeout(20000, () => {
         try { req.destroy(new Error('连接超时（20 秒）')); } catch (e) {}
       });
@@ -2177,6 +2200,13 @@ function downloadAndInstall(rel) {
         socket.destroy();
         currentReq = null;
         updateLog('代理 CONNECT 返回 ' + res.statusCode);
+        if (attempt < 2) {
+          attempt++;
+          dlSet(id, 0, '代理连接失败，重试 ' + attempt + '/2…');
+          setTimeout(() => dl(url, 3), 1500);
+          return;
+        }
+
         dlFail('代理返回 ' + res.statusCode + '，检查「更新代理」填得对不对');
         return;
       }
@@ -2199,8 +2229,22 @@ function downloadAndInstall(rel) {
 
   const dlFail = (msg) => {
     dlFinish(id, 'err', msg);
-    msgBox({ type: 'error', message: '下载失败', detail: msg + '，请到发布页手动下载。' });
+
+    const hint = proxy
+      ? '代理：' + proxy + '。'
+      : '如果反复这样，多半是访问 GitHub 不稳，' +
+        '到「设置 → 桌面客户端 → 更新下载代理」填一个可用代理（比如 http://127.0.0.1:7897）再试。';
+
+    updateLog('下载失败：' + msg);
+
+    msgBox({
+      type: 'error',
+      message: '下载失败',
+      detail: msg + '\n\n' + hint + '\n也可以到发布页手动下载。'
+    });
   };
+
+  let attempt = 0;
 
   const dl = (url, redirects) => {
     const req = openStream(url, (res) => {
